@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -208,3 +209,76 @@ async def test_button_number_and_sensor_respect_guest_location_and_charging(
     assert "gps_last_updated" not in sens
     assert "next_climate_plan" not in sens
     coord.async_get_standby_plans.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_guest_with_basic_control_gets_next_climate_plan(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        sensor,
+        "BydSensor",
+        lambda coordinator, vin, vehicle, desc: desc.key,
+    )
+    monkeypatch.setattr(
+        sensor,
+        "BydNextClimatePlanSensor",
+        lambda coordinator: "next_climate_plan",
+    )
+
+    # Guest granted only "21" (plans)
+    coord = _FakeCoord(available_keys=set(), perms={"21"})
+    entry = SimpleNamespace(entry_id="e")
+    hass: Any = SimpleNamespace(
+        data={
+            DOMAIN: {
+                "e": {
+                    "coordinators": {"VIN": coord},
+                    "gps_coordinators": {"VIN": SimpleNamespace()},
+                }
+            }
+        }
+    )
+
+    sens: list[Any] = []
+    await sensor.async_setup_entry(hass, cast(Any, entry), sens.extend)
+
+    assert "next_climate_plan" in sens
+    coord.async_get_standby_plans.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    "fetched_at",
+    [None, datetime(2000, 1, 1, tzinfo=UTC)],
+    ids=["never-fetched", "stale"],
+)
+@pytest.mark.asyncio
+async def test_standby_plan_refresh_requires_guest_basic_control(
+    fetched_at: datetime | None,
+) -> None:
+    coordinator: Any = object.__new__(BydDataUpdateCoordinator)
+    coordinator._standby_plans_supported = True
+    coordinator._standby_plans_fetched_at = fetched_at
+    coordinator.async_get_standby_plans = AsyncMock()
+
+    # Guest with "41" only: no plan refresh
+    coordinator._vehicle = Vehicle.model_validate(
+        {
+            "vin": "VIN",
+            "empowerType": -1,
+            "rangeDetailList": _RANGE_BASIC_AND_CHARGE[1:],
+        }
+    )
+    await coordinator._async_refresh_standby_plans()
+    coordinator.async_get_standby_plans.assert_not_awaited()
+
+    # Guest with "21": plans refresh
+    coordinator._vehicle = Vehicle.model_validate(
+        {
+            "vin": "VIN",
+            "empowerType": -1,
+            "rangeDetailList": _RANGE_BASIC_AND_CHARGE,
+        }
+    )
+    await coordinator._async_refresh_standby_plans()
+    coordinator.async_get_standby_plans.assert_awaited_once()
