@@ -37,12 +37,12 @@ jobs:
     if: github.event_name != 'issue_comment'
     runs-on: ubuntu-latest
     steps:
-      - name: Close issues with no reply in 30 days
+      - name: Close issues with no reply in 7 days
         uses: actions/github-script@v9
         with:
           script: |
             const LABEL = 'needs-info';
-            const DAYS = 30;
+            const DAYS = 7;
             const cutoff = Date.now() - DAYS * 24 * 60 * 60 * 1000;
             const { owner, repo } = context.repo;
 
