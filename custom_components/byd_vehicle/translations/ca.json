@@ -19,6 +19,20 @@
           "inbox_notifications": "Mostra els missatges de la safata de BYD com a notificacions",
           "debug_dumps": "Depuració de les respostes de l'API en brut"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigura el vehicle BYD",
+        "description": "Actualitzeu les credencials i el PIN de control del vostre compte.",
+        "data": {
+          "username": "Nom d'usuari",
+          "password": "Contrasenya",
+          "control_pin": "PIN de control (6 dígits)",
+          "country_code": "Estat",
+          "climate_duration": "Durada de la climatització",
+          "mqtt_enabled": "Actualitzacions push per MQTT",
+          "inbox_notifications": "Mostra els missatges de la safata de BYD com a notificacions",
+          "debug_dumps": "Depuració de les respostes de l'API en brut"
+        }
       }
     },
     "error": {
@@ -30,7 +44,8 @@
     "abort": {
       "already_configured": "Aquest compte ja s'ha configurat",
       "wrong_account": "El compte no coincideix amb el que es torna a autenticar",
-      "reauth_successful": "La reautenticació s'ha fet correctament"
+      "reauth_successful": "La reautenticació s'ha fet correctament",
+      "reconfigure_successful": "La reconfiguració ha estat correcta"
     }
   },
   "options": {
@@ -51,6 +66,14 @@
     }
   },
   "entity": {
+    "number": {
+      "realtime_poll_interval": {
+        "name": "Interval de consulta de la telemetria"
+      },
+      "gps_poll_interval": {
+        "name": "Interval de consulta de GPS"
+      }
+    },
     "sensor": {
       "elec_percent": {
         "name": "Nivell de bateria"
@@ -121,6 +144,15 @@
       "booking_charging_minute": {
         "name": "Minut de càrrega programada"
       },
+      "scheduled_charge_start_time": {
+        "name": "Hora d'inici de la recàrrega planificada"
+      },
+      "scheduled_charge_end_time": {
+        "name": "Hora de finalització de la recàrrega programada"
+      },
+      "scheduled_charge_repeat": {
+        "name": "Repeteix la recàrrega programada"
+      },
       "total_power": {
         "name": "Potència total"
       },
@@ -166,50 +198,104 @@
       "remaining_minutes": {
         "name": "Minuts de càrrega restants"
       },
+      "charge_remaining_time": {
+        "name": "Temps restant de la recàrrega"
+      },
       "battery_power": {
-        "name": "Battery power"
+        "name": "Energia de la bateria"
       },
       "total_energy": {
-        "name": "Total energy"
+        "name": "Energia total"
       },
       "nearest_energy_consumption_unit": {
-        "name": "Nearest energy consumption unit"
+        "name": "Unitat de consum d'energia més propera"
       },
       "endurance_mileage_v2_unit": {
-        "name": "Endurance mileage V2 unit"
+        "name": "Unitat de quilometratge de resistència V2"
       },
       "total_mileage_v2_unit": {
-        "name": "Total mileage V2 unit"
+        "name": "Unitat total de quilometratge V2"
       },
       "rate": {
-        "name": "Rate"
+        "name": "Taxa"
       },
       "energy_consumption": {
-        "name": "Energy consumption"
+        "name": "Consum d'energia"
       },
       "total_consumption": {
-        "name": "Total consumption"
+        "name": "Consum total"
       },
       "total_consumption_en": {
-        "name": "Total consumption EN"
+        "name": "Consum total EN"
       },
       "ok_light": {
-        "name": "OK light"
+        "name": "Llum OK"
       },
       "power_battery_connection": {
-        "name": "Power battery connection"
+        "name": "Connexió amb la  bateria d'energia"
       },
       "ins": {
         "name": "INS"
       },
       "repair_mode_switch": {
-        "name": "Repair mode switch"
+        "name": "Activa o desactiva el mode de reparació"
       },
       "vehicle_time_zone": {
-        "name": "Vehicle time zone"
+        "name": "Zona horària del vehicle"
+      },
+      "last_50km_avg_ev_consumption": {
+        "name": "Últims 50km de consum de VE mitjà"
+      },
+      "last_50km_avg_fuel_consumption": {
+        "name": "Últims 50km consum de combustible mitjà"
+      },
+      "last_50km_avg_eq_consumption": {
+        "name": "consums equivalents dels últims 50km"
+      },
+      "lifetime_avg_ev_consumption": {
+        "name": "Consum de VE mitjà de tota la vida"
+      },
+      "lifetime_avg_fuel_consumption": {
+        "name": "Consum de combustible mitjà durant tota la vida"
+      },
+      "energy_cumulative_total_mileage": {
+        "name": "Quilometratge total acumulat"
+      },
+      "energy_last_50km_ev_consumption": {
+        "name": "Consum de VE dels últims 50km"
+      },
+      "energy_last_50km_oil_consumption": {
+        "name": "Consum de combustible dels últims 50km"
+      },
+      "energy_last_50km_drive_distribution": {
+        "name": "Distribució de conducció dels últims 50 km"
+      },
+      "energy_last_50km_elect_distribution": {
+        "name": "Distribució elèctrica dels últims 50km"
+      },
+      "energy_last_50km_air_distribution": {
+        "name": "distribució de climatització dels últims 50km"
+      },
+      "energy_last_50km_other_distribution": {
+        "name": "Altra distribució dels últims 50 km"
+      },
+      "energy_self_graph_today": {
+        "name": "Consum energètic d'avui"
+      },
+      "energy_auto_model_graph_today": {
+        "name": "Consum mitjà-model d'avui"
       },
       "latest_notification": {
         "name": "Última notificació"
+      },
+      "next_climate_plan": {
+        "name": "Pròxim pla de climatització"
+      },
+      "last_service_mileage": {
+        "name": "Quilometratge de l'últim servei"
+      },
+      "last_service_date": {
+        "name": "Data de l'últim servei"
       }
     },
     "binary_sensor": {
@@ -319,19 +405,31 @@
         "name": "Estat d'actualització OTA"
       },
       "oil_pressure_system": {
-        "name": "Oil pressure system"
+        "name": "Sistema de pressió d'oli"
       },
       "braking_system": {
-        "name": "Braking system"
+        "name": "Sistema de frenada"
       },
       "charging_system": {
-        "name": "Charging system"
+        "name": "Sistema de recàrrega"
       },
       "steering_system": {
-        "name": "Steering system"
+        "name": "Sistema de direcció"
       },
       "less_one_min": {
-        "name": "Less one min"
+        "name": "Menys d'un minut"
+      },
+      "scheduled_charge_enabled": {
+        "name": "S'ha activat la recàrrega programada"
+      },
+      "scheduled_charge_until_full": {
+        "name": "Recàrrega programada fins al 100%"
+      },
+      "ac_compressor": {
+        "name": "Mode A/C"
+      },
+      "ac_running": {
+        "name": "A/C"
       }
     },
     "button": {
@@ -344,8 +442,26 @@
       "close_windows": {
         "name": "Tanca les finestres"
       },
+      "open_windows": {
+        "name": "Obre les finestres"
+      },
+      "open_trunk": {
+        "name": "Obre el maleter"
+      },
+      "close_trunk": {
+        "name": "Tanca el maleter"
+      },
+      "shutdown_vehicle": {
+        "name": "Tanca el vehicle"
+      },
       "force_poll": {
         "name": "Forçar consulta"
+      },
+      "start_charging": {
+        "name": "Inicia la recàrrega"
+      },
+      "fetch_energy": {
+        "name": "Recupera les dades d'energia"
       }
     },
     "select": {
@@ -421,11 +537,37 @@
       "car_on": {
         "name": "A/C engegat"
       },
+      "climate_fresh_air": {
+        "name": "Climatització i aire fresc"
+      },
       "steering_wheel_heat": {
         "name": "Calefacció del volant"
       },
       "disable_polling": {
         "name": "Desactivar consulta"
+      },
+      "schedule_enabled": {
+        "name": "Programació activada"
+      },
+      "charge_to_full": {
+        "name": "Càrrega al 100%"
+      },
+      "repeat_daily": {
+        "name": "Repeteix diàriament"
+      },
+      "ota_auto_upgrade": {
+        "name": "Actualització automàtica nocturna"
+      }
+    },
+    "time": {
+      "start_time": {
+        "name": "Hora d'inici"
+      },
+      "end_time": {
+        "name": "Hora de finalització"
+      },
+      "ota_auto_upgrade_time": {
+        "name": "Hora d'actualització automàtica nocturna"
       }
     },
     "climate": {
@@ -454,54 +596,328 @@
   },
   "services": {
     "fetch_realtime": {
-      "name": "Fetch telemetry data",
-      "description": "Force-fetch the latest vehicle telemetry from the BYD cloud.",
+      "name": "Obté dades de telemetria",
+      "description": "Força l'obtenció de la darrera telemetria del vehicle des del núvol BYD.",
       "fields": {
         "device_id": {
-          "name": "Device",
-          "description": "The BYD vehicle device to fetch data for."
+          "name": "Dispositiu",
+          "description": "El dispositiu de vehicle BYD del qual obtenir dades."
         }
       }
     },
     "fetch_gps": {
-      "name": "Fetch GPS data",
-      "description": "Force-fetch the latest GPS location from the BYD cloud.",
+      "name": "Recupera les dades GPS",
+      "description": "Força l'obtenció de la darrera ubicació GPS des del núvol BYD.",
       "fields": {
         "device_id": {
-          "name": "Device",
-          "description": "The BYD vehicle device to fetch data for."
+          "name": "Dispositiu",
+          "description": "El dispositiu de vehicle BYD del qual obtenir dades."
         }
       }
     },
     "fetch_hvac": {
-      "name": "Fetch HVAC status",
-      "description": "Force-fetch the latest HVAC / climate status from the BYD cloud.",
+      "name": "Recupera l'estat de la climatització",
+      "description": "Força la recuperació de l'últim estat de climatització del núvol BYD.",
       "fields": {
         "device_id": {
-          "name": "Device",
-          "description": "The BYD vehicle device to fetch data for."
+          "name": "Dispositiu",
+          "description": "El dispositiu de vehicle BYD del qual obtenir dades."
         }
       }
     },
     "fetch_charging": {
-      "name": "Fetch charging status",
+      "name": "Recupera l'estat de recàrrega",
       "description": "Force-fetch the latest charging status from the BYD cloud and log the raw response.",
       "fields": {
         "device_id": {
-          "name": "Device",
-          "description": "The BYD vehicle device to fetch data for."
+          "name": "Dispositiu",
+          "description": "El dispositiu de vehicle BYD del qual obtenir dades."
         }
       }
     },
     "fetch_energy": {
-      "name": "Fetch energy consumption",
-      "description": "Force-fetch the latest energy consumption data from the BYD cloud and log the raw response.",
+      "name": "Recupera el consum d'energia",
+      "description": "Força la recuperació de les últimes dades de consum d'energia del núvol BYD i enregistra la resposta en brut.",
       "fields": {
         "device_id": {
-          "name": "Device",
-          "description": "The BYD vehicle device to fetch data for."
+          "name": "Dispositiu",
+          "description": "El dispositiu de vehicle BYD del qual obtenir dades."
         }
       }
+    },
+    "start_charging": {
+      "name": "Inicia la recàrrega",
+      "description": "Comença a recarregar el vehicle immediatament. Només té èxit si el carregador està connectat i el vehicle no està ja carregant o al 100% de bateria.",
+      "fields": {
+        "device_id": {
+          "name": "Dispositiu",
+          "description": "El dispositiu de vehicle BYD per començar a recarregar."
+        }
+      }
+    },
+    "save_charging_schedule": {
+      "name": "Desa la planificació de recàrrega",
+      "description": "Estableix una nova planificació de recàrrega intel·ligent al vehicle.",
+      "fields": {
+        "device_id": {
+          "name": "Dispositiu",
+          "description": "El dispositiu de vehicle BYD del qual actualitzar la programació."
+        },
+        "start_time": {
+          "name": "Hora d'inici",
+          "description": "Hora del dia per començar la recàrrega, en HH:MM (24 hores)."
+        },
+        "end_time": {
+          "name": "Hora de finalització",
+          "description": "Hora del dia per a aturar la recàrrega, en HH:MM. S'ignora si «Recàrrega fins al 100%» està activat."
+        },
+        "until_full": {
+          "name": "Recàrrega fins al 100%",
+          "description": "Si està activat, recarrega des de l'hora d'inici fins que la bateria estigui plena en lloc d'aturar-se a l'hora final."
+        },
+        "repeat": {
+          "name": "Repeteix",
+          "description": "Amb quina freqüència s'executa l'horari: senzill (un cop), cada dia, dies feiners, caps de setmana o selecció personalitzada de dies feiners."
+        },
+        "weekdays": {
+          "name": "Dies feiners",
+          "description": "Els dies feiners s'executa l'horari. Només s'utilitza quan Repeteix s'estableix a «Personalitzat»."
+        },
+        "enabled": {
+          "name": "Habilitat",
+          "description": "Si la planificació està activa."
+        }
+      }
+    },
+    "list_climate_plans": {
+      "name": "Llista de plans de climatització",
+      "description": "Retorna els plans de climatització del vehicle amb el seu horari i configuració.",
+      "fields": {
+        "device_id": {
+          "name": "Dispositiu",
+          "description": "El vehicle BYD al qual pertany el pla."
+        }
+      }
+    },
+    "create_climate_plan": {
+      "name": "Crea un pla de climatització",
+      "description": "Crea un pla de climatització Els paràmetres que queden fora es copien del pla predeterminat.",
+      "fields": {
+        "device_id": {
+          "name": "Dispositiu",
+          "description": "El vehicle BYD al qual pertany el pla."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "Nom del pla nou."
+        },
+        "repeat": {
+          "name": "Repeteix",
+          "description": "Amb quina freqüència s'executa el pla: desactivat (no programat), únic (només un cop), tots els dies, dies feiners, caps de setmana, o dies feiners personalitzats."
+        },
+        "start_time": {
+          "name": "Hora d'inici",
+          "description": "Hora del dia en què s'inicia el pla, en HH:MM (24 hores)."
+        },
+        "date": {
+          "name": "Data",
+          "description": "Dia d'una sola execució. Predeterminat per a la propera vegada que arribi l'hora d'inici."
+        },
+        "weekdays": {
+          "name": "Dies feiners",
+          "description": "Quins dies feiners funciona el pla. Només s'usa si la repetició és «personalitzada»."
+        },
+        "temperature": {
+          "name": "Temperatura",
+          "description": "Temperatura de l'A/C, dins del rang del cotxe."
+        },
+        "duration": {
+          "name": "Durada",
+          "description": "Quant de temps dura l'A/C, de 10 a 30 minuts."
+        },
+        "recirculation": {
+          "name": "Recirculació",
+          "description": "Recircula l'aire de la cabina en lloc d'agafar l'aire exterior."
+        },
+        "driver_seat_heat": {
+          "name": "Calefacció del seient del conductor",
+          "description": "Escalfa el seient del conductor. Els plans només encenen o apaguen els seients."
+        },
+        "driver_seat_ventilation": {
+          "name": "Ventilació del seient del conductor",
+          "description": "Ventila el seient del conductor. Els plans només encenen o apaguen els seients."
+        },
+        "passenger_seat_heat": {
+          "name": "Calefacció del seient del passatger",
+          "description": "Escalfa el seient del passatger. Els plans només encenen o apaguen els seients."
+        },
+        "passenger_seat_ventilation": {
+          "name": "Ventilació del seient del passatger",
+          "description": "Ventila el seient del passatger. Els plans només encenen o apaguen els seients."
+        },
+        "steering_wheel_heat": {
+          "name": "Calefacció del volant",
+          "description": "Si el pla escalfa el volant"
+        }
+      }
+    },
+    "update_climate_plan": {
+      "name": "Actualitza el pla de climatització",
+      "description": "Canvia un pla de climatització. Els camps que queden fora mantenen el seu valor actual.",
+      "fields": {
+        "device_id": {
+          "name": "Dispositiu",
+          "description": "El vehicle BYD al qual pertany el pla."
+        },
+        "plan": {
+          "name": "Planificació",
+          "description": "Nom del pla tal com es mostra a l'aplicació BYD, p. ex. «Feina». Si dos plans comparteixen un nom, useu l'id: el podeu trobar a 'plans' en els atributs del sensor 'Pròxim pla de climatització', o executeu 'Llista plans de climatització'."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "Nou nom per al pla."
+        },
+        "repeat": {
+          "name": "Repeteix",
+          "description": "Amb quina freqüència s'executa el pla: desactivat (no programat), únic (només un cop), tots els dies, dies feiners, caps de setmana, o dies feiners personalitzats."
+        },
+        "start_time": {
+          "name": "Hora d'inici",
+          "description": "Hora del dia en què s'inicia el pla, en HH:MM (24 hores)."
+        },
+        "date": {
+          "name": "Data",
+          "description": "Dia d'una sola execució. Predeterminat per a la propera vegada que arribi l'hora d'inici."
+        },
+        "weekdays": {
+          "name": "Dies feiners",
+          "description": "Quins dies feiners funciona el pla. Només s'usa si la repetició és «personalitzada»."
+        },
+        "temperature": {
+          "name": "Temperatura",
+          "description": "Temperatura A/C, dins del rang del cotxe."
+        },
+        "duration": {
+          "name": "Durada",
+          "description": "Quant de temps dura l'A/C, de 10 a 30 minuts."
+        },
+        "recirculation": {
+          "name": "Recirculació",
+          "description": "Recircula l'aire de la cabina en lloc d'agafar l'aire exterior."
+        },
+        "driver_seat_heat": {
+          "name": "Calefacció del seient del conductor",
+          "description": "Escalfa el seient del conductor. Els plans només encenen o apaguen els seients."
+        },
+        "driver_seat_ventilation": {
+          "name": "Ventilació del seient del conductor",
+          "description": "Ventila el seient del conductor. Els plans només encenen o apaguen els seients."
+        },
+        "passenger_seat_heat": {
+          "name": "Calefacció del seient del passatger",
+          "description": "Escalfa el seient del passatger. Els plans només encenen o apaguen els seients."
+        },
+        "passenger_seat_ventilation": {
+          "name": "Ventilació del seient del passatger",
+          "description": "Ventila el seient del passatger. Els plans només encenen o apaguen els seients."
+        },
+        "steering_wheel_heat": {
+          "name": "Calefacció del volant",
+          "description": "Si el pla escalfa la roda de direcció."
+        }
+      }
+    },
+    "delete_climate_plan": {
+      "name": "Elimina el pla de climatització",
+      "description": "Elimina un pla de climatització. El pla predefinit no es pot eliminar, de manera que no està programat.",
+      "fields": {
+        "device_id": {
+          "name": "Dispositiu",
+          "description": "El vehicle BYD al qual pertany el pla."
+        },
+        "plan": {
+          "name": "Planificació",
+          "description": "Nom del pla tal com es mostra a l'aplicació BYD, p. ex. «Feina». Si dos plans comparteixen un nom, useu l'id: el podeu trobar a 'plans' en els atributs del sensor 'Pròxim pla de climatització', o executeu 'Llista plans de climatització'."
+        }
+      }
+    },
+    "run_climate_plan": {
+      "name": "Executa el pla de climatització",
+      "description": "Executa un pla de climatització ara. Se'n manté la programació.",
+      "fields": {
+        "device_id": {
+          "name": "Dispositiu",
+          "description": "El vehicle BYD al qual pertany el pla."
+        },
+        "plan": {
+          "name": "Planificació",
+          "description": "Nom del pla tal com es mostra a l'aplicació BYD, p. ex. «Feina». Si dos plans comparteixen un nom, useu l'id: el podeu trobar a 'plans' en els atributs del sensor 'Pròxim pla de climatització', o executeu 'Llista plans de climatització'."
+        }
+      }
+    },
+    "set_default_climate_plan": {
+      "name": "Estableix el pla de climatització per defecte",
+      "description": "Fa que un pla de climatització sigui el predeterminat.",
+      "fields": {
+        "device_id": {
+          "name": "Dispositiu",
+          "description": "El vehicle BYD al qual pertany el pla."
+        },
+        "plan": {
+          "name": "Planificació",
+          "description": "Nom del pla tal com es mostra a l'aplicació BYD, p. ex. «Treballa». Si dos plans comparteixen un nom, utilitzeu l'id: troba-lo a 'plans' en els atributs del sensor 'Pròxim pla climàtic', o executeu 'Llista plans climàtics'."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "one_vehicle_only": {
+      "message": "Les accions del pla de climatització prenen un vehicle a la vegada."
+    },
+    "plans_not_supported": {
+      "message": "Els plans de climatització no estan disponibles per a aquest vehicle."
+    },
+    "plan_fetch_failed": {
+      "message": "Ha fallat l'obtenció dels plans de climatització: {error}"
+    },
+    "plan_write_failed": {
+      "message": "Ha fallat el canvi del pla de climatització: {error}"
+    },
+    "plan_not_found": {
+      "message": "No hi ha cap pla de climatització amb ID o nom «{plan}»."
+    },
+    "plan_name_ambiguous": {
+      "message": "Més d'un pla de climatització s'anomena «{plan}», useu-ne l'identificador."
+    },
+    "invalid_time": {
+      "message": "El temps ha de ser HH:MM, s'ha obtingut «{value}»."
+    },
+    "invalid_date": {
+      "message": "La data ha de ser YYYY-MM-DD, s'ha obtingut «{value}»."
+    },
+    "unknown_repeat": {
+      "message": "Repetició desconeguda: «{repeat}»."
+    },
+    "start_time_required": {
+      "message": "Es necessita una hora d'inici per programar el pla."
+    },
+    "plan_time_too_soon": {
+      "message": "Una única execució ha de ser d'almenys 20 minuts des d'ara i en els propers 30 dies."
+    },
+    "unknown_weekday": {
+      "message": "Dia de la setmana desconegut a «{value}»."
+    },
+    "weekdays_required": {
+      "message": "Els dies feiners s'han d'establir quan la repetició és personalitzada."
+    },
+    "feature_not_supported": {
+      "message": "Aquest cotxe no té: {feature}."
+    },
+    "invalid_climate_settings": {
+      "message": "Configuració de climatització no vàlida: {error}"
+    },
+    "ota_write_failed": {
+      "message": "Ha fallat el canvi de l'actualització automàtica nocturna: {error}"
     }
   }
 }
