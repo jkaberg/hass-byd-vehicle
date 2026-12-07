@@ -449,6 +449,9 @@
       "battery_power": {
         "name": "Battery power"
       },
+      "charged_energy": {
+        "name": "Charged energy"
+      },
       "total_energy": {
         "name": "Total energy"
       },

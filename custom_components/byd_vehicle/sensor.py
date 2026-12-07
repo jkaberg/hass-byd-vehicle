@@ -7,9 +7,11 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 from homeassistant.components.sensor import (
+    RestoreSensor,
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
@@ -19,6 +21,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     PERCENTAGE,
     EntityCategory,
+    UnitOfEnergy,
     UnitOfEnergyDistance,
     UnitOfLength,
     UnitOfPower,
@@ -1338,6 +1341,126 @@ class BydLastServiceDateSensor(BydVehicleEntity, SensorEntity):
         }
 
 
+# Longest gap between two realtime samples that is still integrated.  Slow
+# AC charging polls at most every 20 minutes; anything longer means the car
+# slept, HA was down or polling was paused, and the power in between is
+# unknown.
+_CHARGED_ENERGY_MAX_GAP = timedelta(hours=1)
+
+
+@dataclass(frozen=True)
+class _PowerSample:
+    """Charging power (W, into the pack) at a realtime timestamp."""
+
+    timestamp: datetime
+    power_w: float
+
+
+def _charging_power_w(snapshot: Any) -> float | None:
+    """Return the power going into the pack, in W.
+
+    ``0.0`` when the car is not charging, ``None`` when it is charging but
+    no power figure is available.  The charging state is read from both
+    realtime and the charging endpoint, because several EU trims report
+    ``chargingState=-1`` in realtime (same rule as the AC poll interval).
+    ``gl`` is positive while charging on the cars seen so far; its absolute
+    value is used, as the poll-interval logic does, in case a trim flips it.
+    """
+    realtime = getattr(snapshot, "realtime", None)
+    if realtime is None:
+        return None
+    charging = getattr(snapshot, "charging", None)
+    is_charging = bool(realtime.is_charging) or (
+        charging is not None and bool(charging.is_charging)
+    )
+    if not is_charging:
+        return 0.0
+    if realtime.gl is not None:
+        return abs(float(realtime.gl))
+    if charging is not None and charging.charge_power is not None:
+        unit = (charging.charge_power_unit or "kW").strip().lower()
+        factor = 1.0 if unit == "w" else 1000.0
+        return abs(float(charging.charge_power)) * factor
+    return None
+
+
+def _energy_between_kwh(previous: _PowerSample, current: _PowerSample) -> float:
+    """Trapezoidal energy between two samples, in kWh.
+
+    Returns ``0.0`` for gaps that are empty, negative or longer than
+    :data:`_CHARGED_ENERGY_MAX_GAP`.
+    """
+    gap = current.timestamp - previous.timestamp
+    if gap <= timedelta(0) or gap > _CHARGED_ENERGY_MAX_GAP:
+        return 0.0
+    mean_power_w = (previous.power_w + current.power_w) / 2
+    return mean_power_w * gap.total_seconds() / 3600 / 1000
+
+
+class BydChargedEnergySensor(BydVehicleEntity, RestoreSensor):
+    """Lifetime energy charged into the battery, integrated from ``gl``.
+
+    The BYD API has no charged-energy counter, so this sensor integrates
+    the battery power over the realtime samples taken while charging.  It
+    measures energy into the pack (after charger losses), so it reads
+    lower than a wallbox meter.  The total survives restarts; the interval
+    across a restart is not counted.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "charged_energy"
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_suggested_display_precision = 2
+    _attr_icon = "mdi:battery-charging"
+
+    def __init__(self, coordinator: BydDataUpdateCoordinator) -> None:
+        self._vin = coordinator.vin
+        self._vehicle = coordinator.vehicle
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{self._vin}_sensor_charged_energy"
+        self._total_kwh = 0.0
+        self._last_sample: _PowerSample | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the running total, then take the first sample."""
+        await super().async_added_to_hass()
+        last = await self.async_get_last_sensor_data()
+        restored = last.native_value if last is not None else None
+        if isinstance(restored, (int, float, Decimal)):
+            self._total_kwh = max(float(restored), 0.0)
+        self._add_sample()
+
+    def _handle_coordinator_update(self) -> None:
+        self._add_sample()
+        super()._handle_coordinator_update()
+
+    def _add_sample(self) -> None:
+        """Integrate the newest realtime sample into the total."""
+        snapshot = self._snapshot()
+        realtime = getattr(snapshot, "realtime", None)
+        timestamp = _normalize_epoch(getattr(realtime, "timestamp", None))
+        if timestamp is None:
+            return
+        if self._last_sample is not None and timestamp <= self._last_sample.timestamp:
+            return  # same (or older) payload served again
+        power_w = _charging_power_w(snapshot)
+        if power_w is None:
+            # Charging with no power figure: don't bridge across this gap.
+            self._last_sample = None
+            return
+        current = _PowerSample(timestamp, power_w)
+        if self._last_sample is not None:
+            self._total_kwh += _energy_between_kwh(self._last_sample, current)
+        self._last_sample = current
+
+    @property
+    def native_value(self) -> float:
+        """Return the energy charged so far, in kWh."""
+        return round(self._total_kwh, 3)
+
+
 async def _plans_supported(coordinator: BydDataUpdateCoordinator) -> bool:
     guest_check = getattr(coordinator, "guest_has_permission", None)
     if callable(guest_check) and not guest_check("21"):
@@ -1366,6 +1489,7 @@ async def async_setup_entry(
             entities.append(BydLatestNotificationSensor(coordinator))
         if await _plans_supported(coordinator):
             entities.append(BydNextClimatePlanSensor(coordinator))
+        entities.append(BydChargedEnergySensor(coordinator))
         if await coordinator.async_maintenance_supported():
             entities.append(BydLastServiceMileageSensor(coordinator))
             entities.append(BydLastServiceDateSensor(coordinator))

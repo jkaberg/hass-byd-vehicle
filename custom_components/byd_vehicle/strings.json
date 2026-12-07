@@ -362,6 +362,9 @@
       "battery_power": {
         "name": "Battery power"
       },
+      "charged_energy": {
+        "name": "Charged energy"
+      },
       "pm": {
         "name": "PM2.5"
       },
