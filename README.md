@@ -74,5 +74,6 @@ BYD's cloud only returns the last 7 days of daily consumption. Each energy fetch
 
 ## Documentation
 
+- Statistiken (km, kWh, Verbrauch pro Woche/Monat, Excel-Export): [docs/STATISTIKEN.md](docs/STATISTIKEN.md)
 - Troubleshooting: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
 - Contributing: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)

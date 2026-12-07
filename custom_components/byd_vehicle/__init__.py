@@ -61,6 +61,10 @@ from .plans import (
     schedule_from_call,
     skips_today,
 )
+from .statistics_report import (
+    SERVICE_EXPORT_STATISTICS,
+    async_export_statistics,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -452,6 +456,7 @@ _ALL_SERVICES = (
     _SERVICE_DELETE_CLIMATE_PLAN,
     _SERVICE_RUN_CLIMATE_PLAN,
     _SERVICE_SET_DEFAULT_CLIMATE_PLAN,
+    SERVICE_EXPORT_STATISTICS,
 )
 
 
@@ -769,6 +774,16 @@ def _async_register_services(hass: HomeAssistant) -> None:
         _handle_save_charging_schedule,
     )
     _async_register_plan_services(hass)
+
+    async def _handle_export_statistics(call: ServiceCall) -> ServiceResponse:
+        return await async_export_statistics(hass, call)
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_EXPORT_STATISTICS,
+        _handle_export_statistics,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
 
     _LOGGER.debug("Registered %s domain services", len(_ALL_SERVICES))
 

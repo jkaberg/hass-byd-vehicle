@@ -502,6 +502,48 @@
           "description": "The BYD vehicle device to fetch data for."
         }
       }
+    },
+    "export_statistics": {
+      "name": "Statistiken exportieren",
+      "description": "Erstellt eine Excel-Datei mit gefahrenen Kilometern, geladener Energie und durchschnittlichem Verbrauch pro Woche und pro Monat aus den Langzeitstatistiken von Home Assistant.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Das BYD-Fahrzeug, das exportiert werden soll."
+        },
+        "start_date": {
+          "name": "Startdatum",
+          "description": "Erster Tag des Exports. Standard: vor 12 Monaten (Monatsanfang)."
+        },
+        "end_date": {
+          "name": "Enddatum",
+          "description": "Letzter Tag des Exports. Standard: heute."
+        },
+        "energy_entity": {
+          "name": "Sensor geladene Energie",
+          "description": "Zählender Sensor für geladene Energie (kWh). Wird automatisch erkannt, wenn leer."
+        },
+        "distance_entity": {
+          "name": "Kilometerstand-Sensor",
+          "description": "Kilometerstand (km). Wird automatisch erkannt, wenn leer."
+        },
+        "consumption_entity": {
+          "name": "Verbrauchssensor",
+          "description": "Vom Fahrzeug gemeldeter Verbrauch. Wird automatisch erkannt, wenn leer."
+        },
+        "notify": {
+          "name": "Benachrichtigen",
+          "description": "Zeigt eine Benachrichtigung mit Download-Link, sobald die Datei fertig ist."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "statistics_no_distance": {
+      "message": "Für dieses Fahrzeug wurde kein Kilometerstand-Sensor gefunden. Bitte unter distance_entity auswählen."
+    },
+    "statistics_bad_range": {
+      "message": "Das Enddatum muss nach dem Startdatum liegen."
     }
   }
 }

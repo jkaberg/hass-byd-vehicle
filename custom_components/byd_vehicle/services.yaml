@@ -231,3 +231,41 @@ set_default_climate_plan:
   fields:
     device_id: *plan_device
     plan: *plan_ref
+
+export_statistics:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: byd_vehicle
+    start_date:
+      required: false
+      selector:
+        date:
+    end_date:
+      required: false
+      selector:
+        date:
+    energy_entity:
+      required: false
+      selector:
+        entity:
+          domain: sensor
+          device_class: energy
+    distance_entity:
+      required: false
+      selector:
+        entity:
+          domain: sensor
+          device_class: distance
+    consumption_entity:
+      required: false
+      selector:
+        entity:
+          domain: sensor
+    notify:
+      required: false
+      default: true
+      selector:
+        boolean:

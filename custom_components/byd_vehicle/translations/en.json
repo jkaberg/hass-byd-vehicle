@@ -273,6 +273,40 @@
           "description": "Plan name as shown in the BYD app, eg 'Work'. If two plans share a name, use the id: find it under 'plans' in the attributes of the 'Next climate plan' sensor, or run 'List climate plans'."
         }
       }
+    },
+    "export_statistics": {
+      "name": "Export statistics",
+      "description": "Write an Excel file with distance driven, energy charged and average consumption per week and per month, from Home Assistant's long-term statistics.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The BYD vehicle to export."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "First day of the export. Defaults to 12 months ago (start of month)."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "Last day of the export. Defaults to today."
+        },
+        "energy_entity": {
+          "name": "Charged energy sensor",
+          "description": "Cumulative charged energy sensor (kWh). Detected automatically when left empty."
+        },
+        "distance_entity": {
+          "name": "Odometer sensor",
+          "description": "Odometer sensor (km). Detected automatically when left empty."
+        },
+        "consumption_entity": {
+          "name": "Consumption sensor",
+          "description": "Consumption sensor reported by the vehicle. Detected automatically when left empty."
+        },
+        "notify": {
+          "name": "Notify",
+          "description": "Show a notification with a download link when the file is ready."
+        }
+      }
     }
   },
   "config": {
@@ -890,6 +924,12 @@
     },
     "ota_write_failed": {
       "message": "Changing night auto-upgrade failed: {error}"
+    },
+    "statistics_no_distance": {
+      "message": "No odometer sensor found for this vehicle. Select one under distance_entity."
+    },
+    "statistics_bad_range": {
+      "message": "The end date must be after the start date."
     }
   }
 }

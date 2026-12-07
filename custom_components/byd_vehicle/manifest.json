@@ -2,6 +2,7 @@
   "domain": "byd_vehicle",
   "name": "BYD Vehicle",
   "after_dependencies": [
+    "http",
     "recorder"
   ],
   "codeowners": [
@@ -12,7 +13,8 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/jkaberg/hass-byd-vehicle/issues",
   "requirements": [
-    "pybyd==0.0.93"
+    "pybyd==0.0.93",
+    "openpyxl==3.1.5"
   ],
   "version": "0.0.108"
 }
