@@ -1,6 +1,9 @@
 {
   "domain": "byd_vehicle",
   "name": "BYD Vehicle",
+  "after_dependencies": [
+    "recorder"
+  ],
   "codeowners": [
     "@jkaberg"
   ],

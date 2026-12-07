@@ -71,6 +71,7 @@ from .const import (
     DEFAULT_MQTT_ENABLED,
     DOMAIN,
 )
+from .statistics import async_import_consumption_history
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1525,6 +1526,16 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
         # Success: clear the unsupported flag in case the VIN's
         # capability changed (e.g. after a TBOX firmware update).
         self._energy_endpoint_unsupported = False
+        try:
+            async_import_consumption_history(
+                self.hass, self._vin, get_vehicle_display(self._vehicle), result
+            )
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.warning(
+                "Saving consumption history failed: vin=%s, error=%s",
+                self._vin[-6:],
+                exc,
+            )
         _LOGGER.info(
             "fetch_energy result: vin=%s, payload=%s",
             self._vin[-6:],

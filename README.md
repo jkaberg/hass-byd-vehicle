@@ -68,6 +68,10 @@ Entity updates are cloud-polled, poll intervals are exposed as entities and can 
 > [!TIP]
 > Frequent polling can cause noticeable battery drain. Adjust the polling interval to find your ideal balance between real-time updates and battery drain.
 
+### Daily consumption history
+
+BYD's cloud only returns the last 7 days of daily consumption. Each energy fetch (at startup, and on the `Fetch energy data` button or the `byd_vehicle.fetch_energy` service) saves those days to Home Assistant's long-term statistics, so the history keeps growing. Add a **Statistics graph** card with the statistic `byd_vehicle:<vin>_daily_consumption` (or `..._daily_consumption_model_average` for the model average) and period *Day*. Fetch at least once a week, for example with a daily automation, to avoid gaps. Days the car reports as 0 (not driven) are skipped.
+
 ## Documentation
 
 - Troubleshooting: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
