@@ -380,3 +380,21 @@ def test_commands_without_base_use_defaults() -> None:
 def test_commands_reject(data: dict[str, Any]) -> None:
     with pytest.raises(HomeAssistantError):
         commands_from_call(data, base=_plan(), temp_offset=14, supports=_none)
+
+
+def test_plan_zone_looks_up_unknown_zone_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A non-IANA name like BST must not re-read tzdata on every call (#256)."""
+    from custom_components.byd_vehicle import plans as plans_mod
+
+    calls: list[str] = []
+
+    def fake(name: str) -> ZoneInfo:
+        calls.append(name)
+        raise plans_mod.ZoneInfoNotFoundError(name)
+
+    monkeypatch.setattr(plans_mod, "ZoneInfo", fake)
+    monkeypatch.setattr(plans_mod, "_ZONES", {})
+    plan = _plan(timeZone="BST")
+    for _ in range(3):
+        plans_mod.plan_zone(plan)
+    assert calls == ["BST"]

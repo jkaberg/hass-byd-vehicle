@@ -71,6 +71,7 @@ from .const import (
     DEFAULT_MQTT_ENABLED,
     DOMAIN,
 )
+from .plans import async_warm_plan_zones
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1254,6 +1255,7 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
         self._standby_plans_fetched_at = datetime.now(UTC)
         self._standby_plans_supported = result is not None
         if result is not None:
+            await async_warm_plan_zones(self.hass, result.plans)
             self._standby_plans = result
         return result
 
