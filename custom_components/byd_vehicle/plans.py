@@ -10,10 +10,11 @@ fields; this module maps those fields to pyBYD's plan models and back.
 from __future__ import annotations
 
 import datetime
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 from pybyd.models.standby import (
@@ -62,13 +63,34 @@ _CLIMATE_KEYS = ("timeSpan", "mainSettingTemp", "copilotSettingTemp")
 _CLIMATE_FIELDS = ("temperature", "duration", "recirculation")
 
 
+# ZoneInfo caches hits but not misses, and a miss (eg "BST") reads the
+# tzdata files from disk each time, so remember both (#256)
+_ZONES: dict[str, ZoneInfo | None] = {}
+
+
+def _lookup_zone(name: str) -> ZoneInfo | None:
+    if name not in _ZONES:
+        try:
+            _ZONES[name] = ZoneInfo(name)
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+            _ZONES[name] = None
+    return _ZONES[name]
+
+
+async def async_warm_plan_zones(
+    hass: HomeAssistant, plans: Iterable[StandbyPlan]
+) -> None:
+    """Resolve plan zones off the event loop, so plan_zone() hits the cache."""
+    names = {p.time_zone for p in plans if p.time_zone and p.time_zone not in _ZONES}
+    for name in names:
+        await hass.async_add_executor_job(_lookup_zone, name)
+
+
 def plan_zone(plan: StandbyPlan | None) -> datetime.tzinfo:
     """Zone a plan's times are in, HA's zone as a fallback."""
     if plan is not None and plan.time_zone:
-        try:
-            return ZoneInfo(plan.time_zone)
-        except (ZoneInfoNotFoundError, ValueError):
-            pass
+        if (zone := _lookup_zone(plan.time_zone)) is not None:
+            return zone
     return dt_util.get_default_time_zone()
 
 
