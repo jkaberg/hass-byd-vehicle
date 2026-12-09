@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from custom_components.byd_vehicle.coordinator import (
     BydDataUpdateCoordinator,
@@ -158,3 +159,23 @@ def test_due_time_follows_a_refresh_scheduled_since(cls):
     coordinator.hass.loop.now = 4550.0
     coordinator.set_poll_interval(3000)
     assert coordinator.hass.loop.scheduled == [8100, 7550]
+
+
+@pytest.mark.parametrize("cls", COORDINATORS)
+def test_schedule_refresh_without_retry_after_attribute(cls, monkeypatch):
+    """Older Home Assistant has no DataUpdateCoordinator._retry_after."""
+
+    def old_schedule_refresh(self: Any) -> None:
+        # What the base class did before _retry_after existed.
+        self._unsub_refresh = self.hass.loop.call_at(
+            int(self.hass.loop.time()) + self._microsecond + self.update_interval.total_seconds(),
+            lambda: None,
+        )
+
+    monkeypatch.setattr(DataUpdateCoordinator, "_schedule_refresh", old_schedule_refresh)
+    coordinator = _coordinator(cls, now=1000.0)
+    del coordinator._retry_after
+    coordinator._unsub_refresh = None
+    coordinator._schedule_refresh()
+    assert coordinator._unsub_refresh is not None
+    assert coordinator._refresh_due == 1000 + 3600

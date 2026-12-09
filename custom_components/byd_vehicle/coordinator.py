@@ -604,10 +604,10 @@ class _ReschedulingCoordinator(DataUpdateCoordinator[VehicleSnapshot]):
     @callback
     def _schedule_refresh(self) -> None:
         """Schedule a refresh and remember when it is due."""
+        # _retry_after is missing on older Home Assistant versions.
+        retry_after = getattr(self, "_retry_after", None)
         delay = (
-            self._retry_after
-            if self._retry_after is not None
-            else self._update_interval_seconds
+            retry_after if retry_after is not None else self._update_interval_seconds
         )
         super()._schedule_refresh()
         if self._unsub_refresh is None or delay is None:
