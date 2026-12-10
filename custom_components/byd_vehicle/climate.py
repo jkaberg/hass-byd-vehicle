@@ -145,17 +145,17 @@ class BydClimate(BydActionEntity, ClimateEntity):
     # ------------------------------------------------------------------
 
     @property
-    def hvac_mode(self) -> HVACMode:
-        """Return the current HVAC mode."""
-        hvac = self._get_hvac_status()
-        if hvac is not None:
-            return HVACMode.HEAT_COOL if hvac.is_ac_on else HVACMode.OFF
-        return HVACMode.OFF
+    def hvac_mode(self) -> HVACMode | None:
+        """Return the current HVAC mode, ``None`` (unknown) when not reported."""
+        running = self._get_ac_running()
+        if running is None:
+            return None
+        return HVACMode.HEAT_COOL if running else HVACMode.OFF
 
     @property
     def assumed_state(self) -> bool:
         """Return True when state is assumed (no HVAC data)."""
-        return self._get_hvac_status() is None
+        return self._get_ac_running() is None
 
     @property
     def native_current_temperature(self) -> float | None:
@@ -220,7 +220,7 @@ class BydClimate(BydActionEntity, ClimateEntity):
         when climate is started from off.
         """
         cycle_mode: int | None = None
-        if self.hvac_mode == HVACMode.OFF:
+        if self._get_ac_running() is not True:
             cycle_mode = (
                 _CYCLE_FRESH_AIR
                 if getattr(self.coordinator, "climate_fresh_air", False)
@@ -262,7 +262,7 @@ class BydClimate(BydActionEntity, ClimateEntity):
         clamped = max(temp_min, min(temp_max, float(temp)))
 
         # If climate is currently on, send the update immediately
-        if self.hvac_mode != HVACMode.OFF:
+        if self._get_ac_running() is True:
             car = self.coordinator.car
             if car is None:
                 return
@@ -292,7 +292,7 @@ class BydClimate(BydActionEntity, ClimateEntity):
         if fan_mode not in self._attr_fan_modes:
             raise HomeAssistantError(f"Unsupported fan mode: {fan_mode}")
         level = int(fan_mode)
-        if self.hvac_mode == HVACMode.OFF:
+        if self._get_ac_running() is not True:
             self._pending_fan_level = level
             self.async_write_ha_state()
             return
