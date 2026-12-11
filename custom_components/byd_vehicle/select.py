@@ -34,20 +34,19 @@ def _seat_status_to_option(value: Any) -> str | None:
     Uses ``SeatHeatVentState`` member names directly so there is no
     separate int<->string mapping to keep in sync.
 
-    Returns ``"off"`` when *value* is ``None`` or ``NO_DATA`` (0) because
-    the entity exists but no data has been received yet (vehicle may be
-    off). The safe assumption is the feature exists but is idle.
+    Returns ``None`` when *value* is ``None``, ``NO_DATA`` (0), ``UNKNOWN``
+    (-1) or unparseable. The car reports a real "off" as ``OFF`` (1), so a
+    missing reading must not be shown as "off": Home Assistant then shows
+    the entity as unknown instead of guessing.
     """
     if value is None:
-        return "off"
+        return None
     if not isinstance(value, SeatHeatVentState):
         try:
             value = SeatHeatVentState(int(value))
         except (TypeError, ValueError):
-            return "off"
-    if value == SeatHeatVentState.NO_DATA:
-        return "off"
-    return value.name.lower() if value.value > 0 else "off"
+            return None
+    return value.name.lower() if value.value > 0 else None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -185,16 +184,15 @@ class BydSeatClimateSelect(BydActionEntity, SelectEntity):
     @property
     def current_option(self) -> str | None:
         """Return the currently selected option."""
-        hvac = self._get_hvac_status()
-        realtime = self._get_realtime()
-        val = None
-        if hvac is not None:
-            val = getattr(hvac, self.entity_description.hvac_attr, None)
-        if val is None and realtime is not None:
-            val = getattr(realtime, self.entity_description.hvac_attr, None)
-        option = _seat_status_to_option(val)
-        # Fallback: entity was created so the feature exists — default to 'off'.
-        return option if option is not None else "off"
+        attr = self.entity_description.hvac_attr
+        for source in (self._get_hvac_status(), self._get_realtime()):
+            if source is None:
+                continue
+            option = _seat_status_to_option(getattr(source, attr, None))
+            if option is not None:
+                return option
+        # No source has a real reading: report unknown rather than guess "off".
+        return None
 
     async def async_select_option(self, option: str) -> None:
         """Set the seat climate level via pyBYD capability."""
