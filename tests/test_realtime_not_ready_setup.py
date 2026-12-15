@@ -38,6 +38,11 @@ def _coordinator(realtime_error: Exception) -> Any:
     coordinator.update_pending = False
     coordinator._polling_enabled = True
     coordinator._force_next_refresh = False
+    coordinator._force_hvac = True
+    coordinator._force_charging = True
+    coordinator._charging_fetched_at = None
+    coordinator._refresh_active = False
+    coordinator._hvac_reconcile_due = False
     coordinator._car = car
     coordinator._realtime_endpoint_unsupported = False
     coordinator._api = SimpleNamespace(

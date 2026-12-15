@@ -165,6 +165,24 @@ class BydVehicleEntity(CoordinatorEntity[BydDataUpdateCoordinator]):
     #: update without manually refreshing.
     _POST_ACTION_REFRESH_DELAY = 15
 
+    #: Commands that cannot change HVAC state: their refresh skips
+    #: ``getStatusNow``. Anything not listed refreshes HVAC, so a new
+    #: command errs on the side of an extra call.
+    _NO_HVAC_COMMANDS = frozenset(
+        {
+            "lock",
+            "unlock",
+            "flash_lights",
+            "find_car",
+            "close_windows",
+            "open_windows",
+            "open_trunk",
+            "close_trunk",
+        }
+    )
+    #: Commands whose refresh re-reads ``smartCharge/homePage``.
+    _CHARGING_COMMANDS = frozenset({"battery_heat_on", "battery_heat_off"})
+
     async def _execute_car_command(
         self,
         coro: Any,
@@ -235,7 +253,10 @@ class BydVehicleEntity(CoordinatorEntity[BydDataUpdateCoordinator]):
 
         async def _refresh(_now: Any) -> None:
             try:
-                await self.coordinator.async_force_refresh()
+                await self.coordinator.async_force_refresh(
+                    hvac=command not in self._NO_HVAC_COMMANDS,
+                    charging=command in self._CHARGING_COMMANDS,
+                )
                 _LOGGER.debug("Post-action refresh fired for command=%s", command)
             except Exception:  # noqa: BLE001
                 _LOGGER.debug(
