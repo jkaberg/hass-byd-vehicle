@@ -8,7 +8,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from time import perf_counter
+from time import monotonic, perf_counter
 from typing import Any
 
 from homeassistant.components import persistent_notification
@@ -694,6 +694,14 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
         self._fixed_interval = timedelta(seconds=poll_interval)
         self._polling_enabled = True
         self._force_next_refresh = False
+        # What a forced refresh re-reads besides realtime; narrowed for the
+        # refresh after a command (see async_force_refresh)
+        self._force_hvac = True
+        self._force_charging = True
+        # monotonic time of the last homePage read; a command refresh only
+        # skips it while this is younger than the poll interval, since every
+        # refresh restarts the poll timer and commands could starve it
+        self._charging_fetched_at: float | None = None
         self._car: BydCar | None = None
         # survives _invalidate_client dropping _car, so entity setup right
         # after a GPS 8002 reset still sees the capabilities (#232)
@@ -717,6 +725,14 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
         self._maintenance_probe = asyncio.Lock()
         self._standby_plans_fetched_at: datetime | None = None
         self._cancel_hvac_final_retry: CALLBACK_TYPE | None = None
+        # Vehicle-on as last seen by either the poll or the MQTT push path.
+        # Kept here rather than read from self.data so an ON->OFF change is
+        # seen once, whichever path delivers it first.
+        self._last_vehicle_on: bool = False
+        self._refresh_active: bool = False
+        # Set when ON->OFF is seen mid-refresh; that refresh's own HVAC step
+        # then does the immediate reconcile.
+        self._hvac_reconcile_due: bool = False
         self.update_pending: bool = False
         self._debounce_timer: CALLBACK_TYPE | None = None
         self._pending_schedule_updates: dict[str, Any] = {}
@@ -732,7 +748,7 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
     def _async_handle_state_push(self, snapshot: VehicleSnapshot) -> None:
         """Update from a state-engine push and reset next poll from this update."""
         previous_snapshot = self.data
-        self._schedule_hvac_final_reconcile_if_needed(previous_snapshot, snapshot)
+        self._schedule_hvac_final_reconcile_if_needed(snapshot)
         self._apply_charge_cadence(snapshot)
 
         previous_timestamp = None
@@ -761,12 +777,18 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
     @callback
     def _schedule_hvac_final_reconcile_if_needed(
         self,
-        previous_snapshot: VehicleSnapshot | None,
         current_snapshot: VehicleSnapshot | None,
     ) -> None:
-        """Schedule immediate + delayed HVAC reconcile on ON->OFF transition."""
-        was_on = self._is_vehicle_on_from_snapshot(previous_snapshot) is True
+        """Schedule immediate + delayed HVAC reconcile on ON->OFF transition.
+
+        Both the poll path and the MQTT push path call this. The transition
+        is judged against ``_last_vehicle_on``, so it fires once per change.
+        Mid-refresh the immediate reconcile is left to that refresh's HVAC
+        step instead of fetching HVAC twice.
+        """
+        was_on = self._last_vehicle_on
         is_on = self._is_vehicle_on_from_snapshot(current_snapshot) is True
+        self._last_vehicle_on = is_on
 
         if not was_on:
             return
@@ -781,7 +803,10 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
         )
 
         self._cancel_pending_hvac_final_retry()
-        self.hass.async_create_task(self._async_run_hvac_final_reconcile(attempt=1))
+        if self._refresh_active:
+            self._hvac_reconcile_due = True
+        else:
+            self.hass.async_create_task(self._async_run_hvac_final_reconcile(attempt=1))
 
         @callback
         def _retry(_now: Any) -> None:
@@ -954,7 +979,8 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
         _LOGGER.debug("Telemetry refresh started: vin=%s", self._vin[-6:])
         force = self._force_next_refresh
         self._force_next_refresh = False
-        previous_snapshot = self.data
+        force_hvac, force_charging = self._force_hvac, self._force_charging
+        self._force_hvac = self._force_charging = True
 
         if self.update_pending:
             _LOGGER.debug(
@@ -974,8 +1000,39 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
             self._car = await self._api.async_get_car(self._vin, self._vehicle)
             self._capabilities = getattr(self._car, "capabilities", None)
 
-        car = self._car
+        self._refresh_active = True
+        try:
+            return await self._async_refresh_car(
+                self._car,
+                force_hvac=force and force_hvac,
+                skip_charging=force
+                and not force_charging
+                and self._charging_is_fresh(),
+            )
+        finally:
+            self._refresh_active = False
+            if self._hvac_reconcile_due:
+                # ON->OFF arrived after this refresh's HVAC step
+                self._hvac_reconcile_due = False
+                self.hass.async_create_task(
+                    self._async_run_hvac_final_reconcile(attempt=1)
+                )
 
+    def _charging_is_fresh(self) -> bool:
+        """Whether homePage was read within the configured poll interval."""
+        fetched_at = self._charging_fetched_at
+        if fetched_at is None:
+            return False
+        return monotonic() - fetched_at < self._fixed_interval.total_seconds()
+
+    async def _async_refresh_car(
+        self,
+        car: BydCar,
+        *,
+        force_hvac: bool,
+        skip_charging: bool,
+    ) -> VehicleSnapshot:
+        """Run one telemetry refresh for *car* (body of ``_async_update_data``)."""
         # --- Realtime ---
         realtime_not_ready = False
         try:
@@ -1001,8 +1058,14 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
                 exc,
             )
 
+        # A push during update_realtime has already judged ON->OFF; this
+        # covers the HTTP fallback, where no push arrives.
+        self._schedule_hvac_final_reconcile_if_needed(car.state)
+
         # --- HVAC (conditional) ---
-        if self._should_fetch_hvac(car.state, force=force):
+        reconcile_due = self._hvac_reconcile_due
+        self._hvac_reconcile_due = False
+        if self._should_fetch_hvac(car.state, force=force_hvac or reconcile_due):
             try:
                 await car.update_hvac()
             except _AUTH_ERRORS:
@@ -1020,16 +1083,23 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
             )
 
         # --- Charging (Schedule & Live) ---
-        try:
-            await car.update_charging()
-        except _AUTH_ERRORS:
-            raise
-        except _RECOVERABLE_ERRORS as exc:
-            _LOGGER.warning(
-                "Charging fetch failed: vin=%s, error=%s",
-                self._vin,
-                exc,
+        if skip_charging:
+            _LOGGER.debug(
+                "Charging fetch skipped: vin=%s, reason=command_refresh",
+                self._vin[-6:],
             )
+        else:
+            try:
+                await car.update_charging()
+                self._charging_fetched_at = monotonic()
+            except _AUTH_ERRORS:
+                raise
+            except _RECOVERABLE_ERRORS as exc:
+                _LOGGER.warning(
+                    "Charging fetch failed: vin=%s, error=%s",
+                    self._vin,
+                    exc,
+                )
 
         try:
             await self._api.async_refresh_inbox()
@@ -1043,7 +1113,6 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
         await self._async_refresh_maintenance()
 
         snapshot = car.state
-        self._schedule_hvac_final_reconcile_if_needed(previous_snapshot, snapshot)
 
         # Bail if we still have no realtime data at all. A car asleep at setup
         # has none yet and must not block setup until it wakes (#238).
@@ -1156,8 +1225,18 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
         if self.set_polling_enabled(enabled):
             await self.async_request_refresh()
 
-    async def async_force_refresh(self) -> None:
+    async def async_force_refresh(
+        self, *, hvac: bool = True, charging: bool = True
+    ) -> None:
+        """Refresh now, re-reading HVAC and charging unless told not to.
+
+        The refresh after a command passes ``hvac``/``charging`` False when
+        the command cannot have changed them, saving those HTTP calls. HVAC
+        is still read when the car is on or the A/C runs.
+        """
         self._force_next_refresh = True
+        self._force_hvac = hvac
+        self._force_charging = charging
         await self.async_request_refresh()
 
     # ------------------------------------------------------------------
