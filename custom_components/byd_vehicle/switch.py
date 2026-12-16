@@ -141,16 +141,13 @@ class BydCarOnSwitch(BydActionEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool | None:
-        """Return whether car-on (climate) is on."""
-        hvac = self._get_hvac_status()
-        if hvac is not None:
-            return bool(hvac.is_ac_on)
-        return None
+        """Return whether car-on (climate) is on, ``None`` when not reported."""
+        return self._get_ac_running()
 
     @property
     def assumed_state(self) -> bool:
         """Return True if HVAC state is unavailable."""
-        return self._get_hvac_status() is None
+        return self._get_ac_running() is None
 
     async def async_turn_on(self, **_kwargs: Any) -> None:
         """Turn on car-on (start climate at 21 C)."""

@@ -17,7 +17,7 @@ from pybyd import (
 )
 from pybyd.models.energy import EnergyConsumption
 from pybyd.models.gps import GpsInfo
-from pybyd.models.hvac import HvacStatus
+from pybyd.models.hvac import HvacOverallStatus, HvacStatus
 from pybyd.models.realtime import VehicleRealtimeData
 from pybyd.models.vehicle import Vehicle
 
@@ -80,6 +80,34 @@ class BydVehicleEntity(CoordinatorEntity[BydDataUpdateCoordinator]):
         """Return HVAC status from the snapshot."""
         snap = self._snapshot()
         return snap.hvac if snap is not None else None
+
+    def _get_ac_running(self) -> bool | None:
+        """Return whether the climate is running, ``None`` when not reported.
+
+        Reads ``hvac.status`` (ON/OFF) and falls back to realtime
+        ``airRunState`` (``is_ac_running``), which follows the A/C in step
+        with ``hvac.status`` (pyBYD #20). A missing or unrecognised value
+        (e.g. ``status`` 0 or -1 after a failed or empty read) is not
+        treated as off, so a remote user is not told the climate stopped
+        when the car simply sent no reading.
+        """
+        hvac = self._get_hvac_status()
+        status = getattr(hvac, "status", None) if hvac is not None else None
+        if status is not None:
+            try:
+                state = HvacOverallStatus(int(status))
+            except (TypeError, ValueError):
+                state = None
+            if state == HvacOverallStatus.ON:
+                return True
+            if state == HvacOverallStatus.OFF:
+                return False
+        realtime = self._get_realtime()
+        if realtime is not None:
+            running = getattr(realtime, "is_ac_running", None)
+            if running is not None:
+                return bool(running)
+        return None
 
     def _get_gps(self) -> GpsInfo | None:
         """Return GPS data from the snapshot."""
