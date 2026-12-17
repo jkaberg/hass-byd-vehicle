@@ -46,10 +46,11 @@ class BydLock(BydActionEntity, LockEntity, RestoreEntity):
     which handle projections and guard windows internally.
 
     Survives restarts and config-entry reloads via ``RestoreEntity``:
-    individual lock flags drop out of the realtime payload while the
-    car is in deep sleep, so without restore a reload-immediately-after
-    means ``lock = unknown`` until the car wakes back up (which can be
-    minutes).  The restored value gives us a sensible fallback.
+    the restored value bridges the gap until the first realtime payload
+    arrives, so a reload doesn't flash ``unknown``.  Once realtime data
+    exists it is the only source: when the car reports the lock as
+    unknown (parked / asleep) the entity is ``unknown`` too, rather than
+    pinning a stale remembered state.
     """
 
     _attr_has_entity_name = True
@@ -65,7 +66,7 @@ class BydLock(BydActionEntity, LockEntity, RestoreEntity):
         self._vin = vin
         self._vehicle = vehicle
         self._attr_unique_id = f"{vin}_lock"
-        self._last_is_locked: bool | None = None
+        self._restored_is_locked: bool | None = None
 
     async def async_added_to_hass(self) -> None:
         """Restore the last known lock state before the coordinator binds."""
@@ -74,25 +75,21 @@ class BydLock(BydActionEntity, LockEntity, RestoreEntity):
         if last is None:
             return
         if last.state == LockState.LOCKED:
-            self._last_is_locked = True
+            self._restored_is_locked = True
         elif last.state == LockState.UNLOCKED:
-            self._last_is_locked = False
+            self._restored_is_locked = False
 
     @property
     def is_locked(self) -> bool | None:
-        """Return True if all doors are locked.
+        """Return True if all doors are locked, None when unknown.
 
-        Falls back to the last known value when the realtime payload
-        omits the lock flag (typical of deep-sleep responses), so the
-        entity doesn't flip to ``unknown`` on every reload.
+        Uses the restored state only until realtime data arrives.
         """
         realtime = self._get_realtime()
-        if realtime is not None:
-            value = realtime.is_locked
-            if value is not None:
-                self._last_is_locked = value
-                return value
-        return self._last_is_locked
+        if realtime is None:
+            return self._restored_is_locked
+        self._restored_is_locked = None
+        return realtime.is_locked
 
     @property
     def assumed_state(self) -> bool:

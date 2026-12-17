@@ -39,6 +39,9 @@ class BydBinarySensorDescription(BinarySensorEntityDescription):
     # value_fn returns None on a sentinel reading; a raw 0 then clears a
     # fault already seen, since the car has shown it reports real statuses.
     zero_clears_fault: bool = False
+    # Use the restored / last value only until the source has data; after
+    # that a missing reading is unknown rather than a stale remembered one.
+    restore_only_until_data: bool = False
 
 
 def _is_charging_from_realtime(obj: Any) -> bool | None:
@@ -177,6 +180,8 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[BydBinarySensorDescription, ...] = (
         # is_locked returns True when locked; for BinarySensorDeviceClass.LOCK,
         # is_on=True means "problem" (unlocked), so invert. None propagates as-is.
         value_fn=lambda r: None if (v := r.is_locked) is None else not v,
+        # The car sends 0 (unknown) for the door locks while parked or asleep.
+        restore_only_until_data=True,
     ),
     # follows the A/C itself, also while a climate plan runs with the car
     # off (pyBYD #20)
@@ -647,10 +652,18 @@ class BydBinarySensor(BydVehicleEntity, BinarySensorEntity, RestoreEntity):
            Covers deep-sleep payloads where individual flags drop out
            transiently even though the wider snapshot is present.
         3. Genuinely no signal → ``None``.
+
+        With ``restore_only_until_data``, step 2 applies only until the
+        source has data.
         """
         value = self._resolve_value()
         if value is not None:
             return value
+        if (
+            self.entity_description.restore_only_until_data
+            and self._get_source_obj(self.entity_description.source) is not None
+        ):
+            return None
         # Field missing this fetch — fall back to last known value if we have one.
         if self._last_is_on is not None:
             return self._last_is_on
