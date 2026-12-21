@@ -88,6 +88,38 @@ async def test_set_temperature_does_not_start_climate_when_unknown() -> None:
     climate = _climate(None, None)
     climate._ensure_action_allowed = MagicMock()  # type: ignore[method-assign]
     climate._execute_car_command = AsyncMock()  # type: ignore[method-assign]
+    climate.async_write_ha_state = MagicMock()
     climate.coordinator = SimpleNamespace(car=object())
     await climate.async_set_temperature(temperature=21)
     climate._execute_car_command.assert_not_called()
+
+
+def _off_climate() -> Any:
+    climate = _climate(_hvac(2), None)
+    climate._pending_temperature = None
+    climate._pending_fan_level = None
+    climate._climate_duration = 10
+    climate._ensure_action_allowed = MagicMock()  # type: ignore[method-assign]
+    climate._execute_car_command = AsyncMock()  # type: ignore[method-assign]
+    climate.async_write_ha_state = MagicMock()
+    car = MagicMock()
+    climate.coordinator = SimpleNamespace(car=car, climate_fresh_air=False)
+    return climate
+
+
+@pytest.mark.asyncio
+async def test_set_temperature_while_off_is_kept_and_shown() -> None:
+    climate = _off_climate()
+    await climate.async_set_temperature(temperature=24)
+    climate._execute_car_command.assert_not_called()
+    climate.async_write_ha_state.assert_called_once()
+    assert climate.target_temperature == 24.0
+
+
+@pytest.mark.asyncio
+async def test_pending_temperature_is_used_on_start_then_cleared() -> None:
+    climate = _off_climate()
+    await climate.async_set_temperature(temperature=24)
+    await climate.async_set_hvac_mode(HVACMode.HEAT_COOL)
+    assert climate.coordinator.car.hvac.start.call_args.kwargs["temperature"] == 24.0
+    assert climate._pending_temperature is None

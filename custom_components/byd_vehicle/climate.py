@@ -99,6 +99,8 @@ class BydClimate(BydActionEntity, ClimateEntity):
         self._attr_unique_id = f"{vin}_climate"
         # fan level picked while climate was off, sent on the next start
         self._pending_fan_level: int | None = None
+        # target temperature picked while climate was off, sent on the next start
+        self._pending_temperature: float | None = None
 
     @property
     def _temp_range(self) -> tuple[float, float]:
@@ -173,6 +175,8 @@ class BydClimate(BydActionEntity, ClimateEntity):
     @property
     def native_target_temperature(self) -> float | None:
         """Return the target temperature."""
+        if self._pending_temperature is not None and self._get_ac_running() is not True:
+            return self._pending_temperature
         hvac = self._get_hvac_status()
         if hvac is not None:
             temp_c = self._clamp_temp(hvac.main_setting_temp_new)
@@ -251,6 +255,7 @@ class BydClimate(BydActionEntity, ClimateEntity):
                 self._start_climate(car, temp),
                 command="start_climate",
             )
+            self._pending_temperature = None
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set target temperature."""
@@ -270,6 +275,11 @@ class BydClimate(BydActionEntity, ClimateEntity):
                 self._start_climate(car, clamped),
                 command="start_climate",
             )
+            self._pending_temperature = None
+        else:
+            # Climate is off: keep the value for the next start and show it
+            self._pending_temperature = clamped
+            self.async_write_ha_state()
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Activate a preset mode."""
@@ -285,6 +295,7 @@ class BydClimate(BydActionEntity, ClimateEntity):
             self._start_climate(car, temp_c),
             command="start_climate",
         )
+        self._pending_temperature = None
 
     async def async_set_fan_mode(self, fan_mode: str) -> None:
         """Set the fan level, applied now if running, else on the next start."""
