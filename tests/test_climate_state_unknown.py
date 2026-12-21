@@ -88,7 +88,7 @@ async def test_set_temperature_does_not_start_climate_when_unknown() -> None:
     climate = _climate(None, None)
     climate._ensure_action_allowed = MagicMock()  # type: ignore[method-assign]
     climate._execute_car_command = AsyncMock()  # type: ignore[method-assign]
-    climate.async_write_ha_state = MagicMock()  # type: ignore[method-assign]
+    climate.async_write_ha_state = MagicMock()
     climate.coordinator = SimpleNamespace(car=object())
     await climate.async_set_temperature(temperature=21)
     climate._execute_car_command.assert_not_called()
@@ -99,8 +99,8 @@ def _off_climate() -> Any:
     climate._pending_temperature = None
     climate._pending_fan_level = None
     climate._climate_duration = 10
-    climate._ensure_action_allowed = MagicMock()
-    climate._execute_car_command = AsyncMock()
+    climate._ensure_action_allowed = MagicMock()  # type: ignore[method-assign]
+    climate._execute_car_command = AsyncMock()  # type: ignore[method-assign]
     climate.async_write_ha_state = MagicMock()
     car = MagicMock()
     climate.coordinator = SimpleNamespace(car=car, climate_fresh_air=False)
