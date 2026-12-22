@@ -1,4 +1,4 @@
-"""Select entities for BYD Vehicle seat climate control."""
+"""Select entities for BYD Vehicle seat climate and airflow control."""
 
 from __future__ import annotations
 
@@ -10,12 +10,13 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from pybyd._capabilities.seat import SeatLevel, SeatPosition
+from pybyd.models.hvac import HvacWindMode
 from pybyd.models.realtime import SeatHeatVentState
 from pybyd.models.vehicle import Vehicle
 
-from .const import DOMAIN
+from .const import CONF_CLIMATE_DURATION, DEFAULT_CLIMATE_DURATION, DOMAIN
 from .coordinator import BydDataUpdateCoordinator
-from .entity import BydActionEntity
+from .entity import BydActionEntity, BydClimateSettingEntity
 
 # Derive options from the enum – single source of truth, no duplicate mappings.
 SEAT_LEVEL_OPTIONS = [s.name.lower() for s in SeatHeatVentState if s.value > 0]
@@ -136,13 +137,21 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up BYD seat climate select entities from a config entry."""
+    """Set up BYD select entities from a config entry."""
     data = hass.data[DOMAIN][entry.entry_id]
     coordinators: dict[str, BydDataUpdateCoordinator] = data["coordinators"]
+
+    climate_duration = entry.options.get(
+        CONF_CLIMATE_DURATION, DEFAULT_CLIMATE_DURATION
+    )
 
     entities: list[SelectEntity] = []
     for vin, coordinator in coordinators.items():
         vehicle = coordinator.vehicle
+        if coordinator.capability_available("climate"):
+            entities.append(
+                BydClimateAirflowSelect(coordinator, vin, vehicle, climate_duration)
+            )
         for description in SEAT_CLIMATE_DESCRIPTIONS:
             if not coordinator.capability_available(description.capability_key):
                 continue
@@ -217,3 +226,51 @@ class BydSeatClimateSelect(BydActionEntity, SelectEntity):
                 car.seat.ventilation(desc.seat_position, level),
                 command=f"seat_climate_{desc.key}",
             )
+
+
+class BydClimateAirflowSelect(BydClimateSettingEntity, SelectEntity):
+    """Vents used by the climate.
+
+    Live while climate is running, otherwise a choice for the next start.
+    Switches the car to manual A/C.  Only confirmed on a Dolphin Surf, so
+    disabled by default.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "climate_airflow"
+    _attr_icon = "mdi:air-conditioner"
+    _attr_entity_registry_enabled_default = False
+    _attr_options = [mode.name.lower() for mode in HvacWindMode if mode.value > 0]
+
+    def __init__(
+        self,
+        coordinator: BydDataUpdateCoordinator,
+        vin: str,
+        vehicle: Vehicle,
+        climate_duration: int = DEFAULT_CLIMATE_DURATION,
+    ) -> None:
+        super().__init__(coordinator)
+        self._vin = vin
+        self._vehicle = vehicle
+        self._climate_duration = climate_duration
+        self._attr_unique_id = f"{vin}_select_climate_airflow"
+
+    @property
+    def current_option(self) -> str | None:
+        """Return the running vents, else the ones picked for the next start."""
+        mode: int | None = self.coordinator.climate_wind_mode
+        if self._get_ac_running() is True:
+            hvac = self._get_hvac_status()
+            mode = hvac.wind_mode if hvac is not None else None
+        if mode is None or mode < 1:
+            return None
+        return HvacWindMode(mode).name.lower()
+
+    async def async_select_option(self, option: str) -> None:
+        """Set the vents, applied now if running, else on the next start."""
+        mode = int(HvacWindMode[option.upper()])
+        if self._get_ac_running() is True:
+            await self._change_running_climate(wind_mode=mode)
+        else:
+            self.coordinator.climate_wind_mode = mode
+        self.async_write_ha_state()

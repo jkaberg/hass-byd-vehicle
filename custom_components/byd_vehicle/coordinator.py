@@ -739,6 +739,10 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
         # Air source for the next remote climate start: True = fresh (outside) air,
         # False = recirculate (BYD's default).  Set by the fresh-air switch.
         self.climate_fresh_air: bool = False
+        # Vents and compressor picked while climate is off, for the next
+        # start only.  None = let the car decide.
+        self.climate_wind_mode: int | None = None
+        self.climate_compressor: bool | None = None
 
     # ------------------------------------------------------------------
     # State-engine push

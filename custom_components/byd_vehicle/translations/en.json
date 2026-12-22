@@ -773,6 +773,16 @@
           "low": "Low",
           "high": "High"
         }
+      },
+      "climate_airflow": {
+        "name": "Climate airflow",
+        "state": {
+          "face": "Face",
+          "face_foot": "Face and feet",
+          "foot": "Feet",
+          "foot_defrost": "Feet and windscreen",
+          "defrost": "Windscreen"
+        }
       }
     },
     "switch": {
@@ -802,6 +812,9 @@
       },
       "ota_auto_upgrade": {
         "name": "Night auto-upgrade"
+      },
+      "climate_compressor": {
+        "name": "Climate A/C compressor"
       }
     },
     "time": {

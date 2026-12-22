@@ -55,6 +55,9 @@ async def async_setup_entry(
             entities.append(
                 BydClimateFreshAirSwitch(coordinator, vin, vehicle, climate_duration)
             )
+            entities.append(
+                BydClimateCompressorSwitch(coordinator, vin, vehicle, climate_duration)
+            )
         if coordinator.capability_supported("start_charge"):
             entities.append(BydScheduleEnabledSwitch(coordinator, vin, vehicle))
             entities.append(BydChargeToFullSwitch(coordinator, vin, vehicle))
@@ -536,6 +539,56 @@ class BydClimateFreshAirSwitch(BydClimateSettingEntity, RestoreEntity, SwitchEnt
     async def async_turn_off(self, **_kwargs: Any) -> None:
         """Recirculate (BYD default)."""
         await self._set_fresh_air(False)
+
+
+class BydClimateCompressorSwitch(BydClimateSettingEntity, SwitchEntity):
+    """A/C compressor, off = fan only.
+
+    Live while climate is running, otherwise a choice for the next start.
+    Only confirmed on a Dolphin Surf (manual A/C), so disabled by default.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "climate_compressor"
+    _attr_icon = "mdi:snowflake"
+    _attr_entity_registry_enabled_default = False
+
+    def __init__(
+        self,
+        coordinator: BydDataUpdateCoordinator,
+        vin: str,
+        vehicle: Vehicle,
+        climate_duration: int = DEFAULT_CLIMATE_DURATION,
+    ) -> None:
+        super().__init__(coordinator)
+        self._vin = vin
+        self._vehicle = vehicle
+        self._climate_duration = climate_duration
+        self._attr_unique_id = f"{vin}_switch_climate_compressor"
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return the running compressor setting, else the one for the next start."""
+        if self._get_ac_running() is True:
+            hvac = self._get_hvac_status()
+            return hvac.is_compressor_on if hvac is not None else None
+        # the car turns it on unless told otherwise
+        return self.coordinator.climate_compressor is not False
+
+    async def _set_compressor(self, compressor: bool) -> None:
+        if self._get_ac_running() is True:
+            await self._change_running_climate(compressor=compressor)
+        else:
+            self.coordinator.climate_compressor = None if compressor else False
+        self.async_write_ha_state()
+
+    async def async_turn_on(self, **_kwargs: Any) -> None:
+        """Run with the compressor."""
+        await self._set_compressor(True)
+
+    async def async_turn_off(self, **_kwargs: Any) -> None:
+        """Run the fan only."""
+        await self._set_compressor(False)
 
 
 class BydOtaAutoUpgradeSwitch(BydActionEntity, SwitchEntity):
