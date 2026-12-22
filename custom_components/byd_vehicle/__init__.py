@@ -318,49 +318,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _LOGGER.debug("Running first refresh for BYD telemetry coordinators")
         for coordinator in coordinators.values():
             await coordinator.async_config_entry_first_refresh()
-        _LOGGER.debug("Running first refresh for BYD GPS coordinators")
-        for gps_coordinator in gps_coordinators.values():
-            await gps_coordinator.async_config_entry_first_refresh()
     except ConfigEntryAuthFailed:
         raise
     except Exception as exc:  # noqa: BLE001
         raise ConfigEntryNotReady from exc
-
-    # One-shot energy fetch so the EnergyConsumption-backed sensors are
-    # populated at startup. Subsequent refreshes are user-driven via the
-    # ``Fetch energy data`` button or ``byd_vehicle.fetch_energy`` service
-    # — energy data changes slowly and the cloud rate-limits the endpoint.
-    _LOGGER.debug("Running initial energy fetch for BYD coordinators")
-    for vin, coordinator in coordinators.items():
-        try:
-            await coordinator.async_fetch_energy()
-        except Exception as exc:  # noqa: BLE001
-            _LOGGER.debug(
-                "Initial energy fetch failed (will populate on next press): "
-                "vin=%s error=%s",
-                vin,
-                exc,
-            )
-
-    # One-shot charging fetch so the homePage-backed sensors are
-    # populated at startup. Pulls live state AND schedule from one
-    # /control/smartCharge/homePage call — MQTT updates the live state
-    # afterwards, but the schedule is HTTP-only so without this the
-    # schedule sensors stay unavailable until the user presses the
-    # ``Fetch charging`` button.
-    _LOGGER.debug("Running initial charging fetch for BYD coordinators")
-    for vin, coordinator in coordinators.items():
-        if not coordinator.capability_supported("start_charge", guest_gated=False):
-            continue
-        try:
-            await coordinator.async_fetch_charging()
-        except Exception as exc:  # noqa: BLE001
-            _LOGGER.debug(
-                "Initial charging fetch failed "
-                "(will populate on next press): vin=%s error=%s",
-                vin,
-                exc,
-            )
 
     hass.data[DOMAIN][entry.entry_id] = {
         "api": api,
@@ -370,6 +331,52 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     }
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    # Local patch: GPS, energy and charging run after setup, so a slow BYD
+    # cloud cannot trip Home Assistant's startup timeout.
+    async def _initial_fetches() -> None:
+        for gps_coordinator in gps_coordinators.values():
+            await gps_coordinator.async_refresh()
+
+        # One-shot energy fetch so the EnergyConsumption-backed sensors are
+        # populated at startup. Subsequent refreshes are user-driven via the
+        # ``Fetch energy data`` button or ``byd_vehicle.fetch_energy`` service
+        # — energy data changes slowly and the cloud rate-limits the endpoint.
+        _LOGGER.debug("Running initial energy fetch for BYD coordinators")
+        for vin, coordinator in coordinators.items():
+            try:
+                await coordinator.async_fetch_energy()
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.debug(
+                    "Initial energy fetch failed (will populate on next press): "
+                    "vin=%s error=%s",
+                    vin,
+                    exc,
+                )
+
+        # One-shot charging fetch so the homePage-backed sensors are
+        # populated at startup. Pulls live state AND schedule from one
+        # /control/smartCharge/homePage call — MQTT updates the live state
+        # afterwards, but the schedule is HTTP-only so without this the
+        # schedule sensors stay unavailable until the user presses the
+        # ``Fetch charging`` button.
+        _LOGGER.debug("Running initial charging fetch for BYD coordinators")
+        for vin, coordinator in coordinators.items():
+            if not coordinator.capability_supported("start_charge", guest_gated=False):
+                continue
+            try:
+                await coordinator.async_fetch_charging()
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.debug(
+                    "Initial charging fetch failed "
+                    "(will populate on next press): vin=%s error=%s",
+                    vin,
+                    exc,
+                )
+
+    entry.async_create_background_task(
+        hass, _initial_fetches(), "byd_vehicle_initial_fetches"
+    )
 
     # --- Register domain services (once, on first entry) ---
     _async_register_services(hass)

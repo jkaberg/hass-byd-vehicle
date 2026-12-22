@@ -521,7 +521,10 @@ class BydApi:
         )
         try:
             client = await self._ensure_client()
-            result = await handler(client)
+            # Local patch: these two reads stall, so give up after 10 s.
+            slow = command in ("get_ota_version", "get_standby_plans")
+            async with asyncio.timeout(10 if slow else None):
+                result = await handler(client)
             _LOGGER.debug(
                 "BYD API call succeeded: entry_id=%s, vin=%s, "
                 "command=%s, duration_ms=%.1f",
@@ -545,6 +548,8 @@ class BydApi:
                 raise UpdateFailed(str(retry_exc)) from retry_exc
             except Exception as retry_exc:  # noqa: BLE001
                 raise UpdateFailed(str(retry_exc)) from retry_exc
+        except TimeoutError as exc:
+            raise UpdateFailed("BYD cloud did not answer in time") from exc
         except BydControlPasswordError as exc:
             self._commands_enabled = False
             self._commands_failed_reason = exc.code
@@ -1067,10 +1072,11 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
         self._hvac_reconcile_due = False
         if self._should_fetch_hvac(car.state, force=force_hvac or reconcile_due):
             try:
-                await car.update_hvac()
+                async with asyncio.timeout(10):
+                    await car.update_hvac()
             except _AUTH_ERRORS:
                 raise
-            except _RECOVERABLE_ERRORS as exc:
+            except (TimeoutError, *_RECOVERABLE_ERRORS) as exc:
                 _LOGGER.warning(
                     "HVAC fetch failed: vin=%s, error=%s",
                     self._vin,
@@ -1090,27 +1096,33 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
             )
         else:
             try:
-                await car.update_charging()
+                async with asyncio.timeout(10):
+                    await car.update_charging()
                 self._charging_fetched_at = monotonic()
             except _AUTH_ERRORS:
                 raise
-            except _RECOVERABLE_ERRORS as exc:
+            except (TimeoutError, *_RECOVERABLE_ERRORS) as exc:
                 _LOGGER.warning(
                     "Charging fetch failed: vin=%s, error=%s",
                     self._vin,
                     exc,
                 )
 
-        try:
-            await self._api.async_refresh_inbox()
-        except ConfigEntryAuthFailed:
-            raise
-        except HomeAssistantError as exc:
-            _LOGGER.debug("Inbox fetch failed: vin=%s error=%s", self._vin[-6:], exc)
-
-        await self._async_refresh_standby_plans()
-        await self._async_refresh_ota()
-        await self._async_refresh_maintenance()
+        # Local patch: cap the non-essential fetches so one stalled request
+        # cannot hold up setup.
+        for refresh in (
+            self._api.async_refresh_inbox,
+            self._async_refresh_standby_plans,
+            self._async_refresh_ota,
+            self._async_refresh_maintenance,
+        ):
+            try:
+                async with asyncio.timeout(10):
+                    await refresh()
+            except ConfigEntryAuthFailed:
+                raise
+            except (TimeoutError, HomeAssistantError) as exc:
+                _LOGGER.debug("Optional fetch failed: %s", type(exc).__name__)
 
         snapshot = car.state
 
