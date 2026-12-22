@@ -478,7 +478,6 @@ class BydClimateFreshAirSwitch(BydClimateSettingEntity, RestoreEntity, SwitchEnt
     _attr_has_entity_name = True
     _attr_translation_key = "climate_fresh_air"
     _attr_icon = "mdi:air-filter"
-    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(
         self,
