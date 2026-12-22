@@ -12,6 +12,17 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      # HA doesn't see 0.0.118 as newer than 0.0.118b1, so testers on such a
+      # beta would never be offered the stable release.
+      - name: Check tag name
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]; then
+            echo "::error::Tag $TAG is not like 0.0.118 or 0.0.118-beta.1"
+            exit 1
+          fi
+
       - name: Check out default branch
         uses: actions/checkout@v7
         with:
@@ -22,4 +33,6 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
+          # HACS only offers prereleases to those who opted in
+          prerelease: ${{ contains(github.ref_name, '-beta.') }}
           generate_release_notes: true
