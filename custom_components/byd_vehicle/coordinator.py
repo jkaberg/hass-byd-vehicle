@@ -736,7 +736,7 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
         self.update_pending: bool = False
         self._debounce_timer: CALLBACK_TYPE | None = None
         self._pending_schedule_updates: dict[str, Any] = {}
-        # Air source for remote climate starts: True = fresh (outside) air,
+        # Air source for the next remote climate start: True = fresh (outside) air,
         # False = recirculate (BYD's default).  Set by the fresh-air switch.
         self.climate_fresh_air: bool = False
 
