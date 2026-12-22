@@ -34,6 +34,17 @@ Home Assistant custom integration for BYD vehicles, powered by [pyBYD](https://g
 4. Restart Home Assistant.
 5. Add **BYD Vehicle** from **Settings → Devices & Services**.
 
+### Try a beta
+
+New features may be released as a beta first (eg `0.0.118-beta.1`), so they can be tested on real cars. You only get them if you opt in:
+
+1. Go to **Settings → Devices & services → HACS** and open the **BYD Vehicle** device.
+2. Enable the **Pre-release** switch entity (it's disabled by default), wait a minute and turn it on.
+3. Install the beta like any other update and restart Home Assistant.
+4. Report back on the issue that mentions the beta - which car you have, and what worked or didn't.
+
+You will be offered the stable version when it's released, also if you turn the switch off again. To go back before that, use **Redownload** in HACS and pick the previous version.
+
 ## Initial setup
 
 Configuration is UI-only via Home Assistant config flow.
