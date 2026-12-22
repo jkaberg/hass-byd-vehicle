@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 
@@ -51,7 +52,7 @@ async def test_rejected_login_keeps_input_and_logs_code(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     flow = config_flow.BydVehicleConfigFlow()
-    flow.hass = cast(Any, object())
+    flow.hass = cast(Any, SimpleNamespace(async_add_executor_job=AsyncMock()))
     error = BydAuthenticationError("Login failed: code=1001 message=bad", code="1001")
     with patch.object(config_flow, "_validate_input", AsyncMock(side_effect=error)):
         with caplog.at_level(logging.WARNING):
