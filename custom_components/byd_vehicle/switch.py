@@ -9,12 +9,18 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
+from pybyd.models.realtime import AirCirculationMode
 from pybyd.models.vehicle import Vehicle
 
-from .const import DEFAULT_CLIMATE_TEMP, DOMAIN
+from .const import (
+    CONF_CLIMATE_DURATION,
+    DEFAULT_CLIMATE_DURATION,
+    DEFAULT_CLIMATE_TEMP,
+    DOMAIN,
+)
 from .coordinator import BydDataUpdateCoordinator
-from .entity import BydActionEntity, BydVehicleEntity
+from .entity import BydActionEntity, BydClimateSettingEntity, BydVehicleEntity
 
 
 async def async_setup_entry(
@@ -26,6 +32,10 @@ async def async_setup_entry(
     data = hass.data[DOMAIN][entry.entry_id]
     coordinators: dict[str, BydDataUpdateCoordinator] = data["coordinators"]
     gps_coordinators = data.get("gps_coordinators", {})
+
+    climate_duration = entry.options.get(
+        CONF_CLIMATE_DURATION, DEFAULT_CLIMATE_DURATION
+    )
 
     entities: list[SwitchEntity] = []
     for vin, coordinator in coordinators.items():
@@ -42,7 +52,9 @@ async def async_setup_entry(
             entities.append(BydSteeringWheelHeatSwitch(coordinator, vin, vehicle))
 
         if coordinator.capability_available("climate"):
-            entities.append(BydClimateFreshAirSwitch(coordinator, vin, vehicle))
+            entities.append(
+                BydClimateFreshAirSwitch(coordinator, vin, vehicle, climate_duration)
+            )
         if coordinator.capability_supported("start_charge"):
             entities.append(BydScheduleEnabledSwitch(coordinator, vin, vehicle))
             entities.append(BydChargeToFullSwitch(coordinator, vin, vehicle))
@@ -451,13 +463,13 @@ class BydRepeatDailySwitch(BydVehicleEntity, SwitchEntity):
         await self.coordinator.async_request_schedule_update("pattern", "s")
 
 
-class BydClimateFreshAirSwitch(BydVehicleEntity, RestoreEntity, SwitchEntity):
-    """Use fresh (outside) air instead of recirculation for remote climate.
+class BydClimateFreshAirSwitch(BydClimateSettingEntity, RestoreEntity, SwitchEntity):
+    """Use fresh (outside) air instead of recirculation.
 
-    A setting, not a live state: it decides the ``cycleMode`` sent with the
-    next remote climate start (the car itself reports what it is doing in
-    the climate entity's ``recirculation`` attribute).  Fresh air clears
-    fogged windows faster; BYD's remote start recirculates by default.
+    While climate is running this shows and changes what the car does.
+    Otherwise it's the setting for the next remote climate start.  Fresh
+    air clears fogged windows faster; BYD's remote start recirculates by
+    default.
     """
 
     _attr_has_entity_name = True
@@ -470,33 +482,60 @@ class BydClimateFreshAirSwitch(BydVehicleEntity, RestoreEntity, SwitchEntity):
         coordinator: BydDataUpdateCoordinator,
         vin: str,
         vehicle: Vehicle,
+        climate_duration: int = DEFAULT_CLIMATE_DURATION,
     ) -> None:
         super().__init__(coordinator)
         self._vin = vin
         self._vehicle = vehicle
+        self._climate_duration = climate_duration
         self._attr_unique_id = f"{vin}_switch_climate_fresh_air"
+
+    @property
+    def extra_restore_state_data(self) -> RestoredExtraData:
+        """Store the setting, the state may be what the car reported."""
+        return RestoredExtraData({"fresh_air": self.coordinator.climate_fresh_air})
 
     async def async_added_to_hass(self) -> None:
         """Restore the last setting on startup."""
         await super().async_added_to_hass()
+        extra = await self.async_get_last_extra_data()
+        stored = extra.as_dict().get("fresh_air") if extra is not None else None
+        if stored is not None:
+            self.coordinator.climate_fresh_air = bool(stored)
+            return
+        # saved before the setting was stored on its own
         last = await self.async_get_last_state()
         if last is not None:
             self.coordinator.climate_fresh_air = last.state == "on"
 
     @property
     def is_on(self) -> bool:
-        """Return True when remote climate starts use fresh air."""
+        """Return the running air source, else the one for the next start."""
+        if self._get_ac_running() is True:
+            hvac = self._get_hvac_status()
+            cycle = hvac.cycle_choice if hvac is not None else None
+            if cycle in (AirCirculationMode.EXTERNAL, AirCirculationMode.INTERNAL):
+                return cycle == AirCirculationMode.EXTERNAL
         return self.coordinator.climate_fresh_air
 
-    async def async_turn_on(self, **_kwargs: Any) -> None:
-        """Use fresh air for remote climate starts."""
-        self.coordinator.climate_fresh_air = True
+    async def _set_fresh_air(self, fresh_air: bool) -> None:
+        if self._get_ac_running() is True:
+            mode = (
+                AirCirculationMode.EXTERNAL
+                if fresh_air
+                else AirCirculationMode.INTERNAL
+            )
+            await self._change_running_climate(cycle_mode=int(mode))
+        self.coordinator.climate_fresh_air = fresh_air
         self.async_write_ha_state()
 
+    async def async_turn_on(self, **_kwargs: Any) -> None:
+        """Use fresh air."""
+        await self._set_fresh_air(True)
+
     async def async_turn_off(self, **_kwargs: Any) -> None:
-        """Recirculate for remote climate starts (BYD default)."""
-        self.coordinator.climate_fresh_air = False
-        self.async_write_ha_state()
+        """Recirculate (BYD default)."""
+        await self._set_fresh_air(False)
 
 
 class BydOtaAutoUpgradeSwitch(BydActionEntity, SwitchEntity):

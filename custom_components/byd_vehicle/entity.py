@@ -21,7 +21,7 @@ from pybyd.models.hvac import HvacOverallStatus, HvacStatus
 from pybyd.models.realtime import VehicleRealtimeData
 from pybyd.models.vehicle import Vehicle
 
-from .const import DOMAIN
+from .const import DEFAULT_CLIMATE_TEMP, DOMAIN
 from .coordinator import BydDataUpdateCoordinator, get_vehicle_display
 
 _LOGGER = logging.getLogger(__name__)
@@ -322,3 +322,33 @@ class BydActionEntity(BydVehicleEntity):
         """Raise when actions are attempted without a verified Control PIN."""
         if not self.coordinator.has_operation_pin:
             raise HomeAssistantError(self._command_pin_error_message())
+
+
+class BydClimateSettingEntity(BydActionEntity):
+    """Base for a climate setting that is live while climate is running.
+
+    Subclasses must set ``_climate_duration``.
+    """
+
+    _climate_duration: int
+
+    async def _change_running_climate(self, **settings: Any) -> None:
+        """Resend the running session with *settings* changed.
+
+        This restarts the session and its auto-off timer, as the BYD app does.
+        """
+        self._ensure_action_allowed()
+        car = self.coordinator.car
+        if car is None:
+            raise HomeAssistantError("The vehicle is not ready yet, try again")
+        temp_min, temp_max = car.hvac.temp_range
+        hvac = self._get_hvac_status()
+        temp = hvac.main_setting_temp_new if hvac is not None else None
+        if temp is None or not temp_min <= temp <= temp_max:
+            temp = max(temp_min, min(temp_max, DEFAULT_CLIMATE_TEMP))
+        await self._execute_car_command(
+            car.hvac.start(
+                temperature=temp, duration=self._climate_duration, **settings
+            ),
+            command="start_climate",
+        )

@@ -117,7 +117,7 @@ async def test_binary_sensor_skips_unsupported_dtc_tpms_and_charging(
             "start_charge": False,
         }
     )
-    entry = SimpleNamespace(entry_id="e")
+    entry = SimpleNamespace(entry_id="e", options={})
     hass: Any = SimpleNamespace(data={DOMAIN: {"e": {"coordinators": {"VIN": coord}}}})
     added: list[Any] = []
     await binary_sensor.async_setup_entry(hass, cast(Any, entry), added.extend)
@@ -145,7 +145,7 @@ async def test_sensor_skips_direct_tpms_and_charging_when_unsupported(
             "start_charge": False,
         }
     )
-    entry = SimpleNamespace(entry_id="e")
+    entry = SimpleNamespace(entry_id="e", options={})
     hass: Any = SimpleNamespace(data={DOMAIN: {"e": {"coordinators": {"VIN": coord}}}})
     added: list[Any] = []
     await sensor.async_setup_entry(hass, cast(Any, entry), added.extend)
@@ -165,7 +165,7 @@ async def test_sensor_skips_hybrid_only_on_ev_and_energy_analysis_when_unsupport
         "BydSensor",
         lambda coordinator, vin, vehicle, desc: desc.key,
     )
-    entry = SimpleNamespace(entry_id="e")
+    entry = SimpleNamespace(entry_id="e", options={})
 
     coord_ev = _FakeCoordinator(
         energy_type=EnergyType.EV,
@@ -244,7 +244,7 @@ async def test_switch_and_time_gate_smart_charging_on_start_charge(
     for cls_name in ("BydStartTimeEntity", "BydEndTimeEntity"):
         monkeypatch.setattr(time, cls_name, lambda *args, _n=cls_name: _n)
 
-    entry = SimpleNamespace(entry_id="e")
+    entry = SimpleNamespace(entry_id="e", options={})
 
     # start_charge explicitly unsupported
     coord_no = _FakeCoordinator(available_keys=set(), supported_overrides={"start_charge": False})
