@@ -224,6 +224,8 @@ class BydClimate(BydActionEntity, ClimateEntity):
         when climate is started from off.
         """
         cycle_mode: int | None = None
+        # only passed when picked, so other cars get the same start as before
+        extra: dict[str, Any] = {}
         if self._get_ac_running() is not True:
             cycle_mode = (
                 _CYCLE_FRESH_AIR
@@ -232,12 +234,23 @@ class BydClimate(BydActionEntity, ClimateEntity):
             )
             if fan_level is None:
                 fan_level = self._pending_fan_level
+            if self.coordinator.climate_wind_mode is not None:
+                extra["wind_mode"] = self.coordinator.climate_wind_mode
+            if self.coordinator.climate_compressor is not None:
+                extra["compressor"] = self.coordinator.climate_compressor
         return car.hvac.start(
             temperature=temperature,
             duration=self._climate_duration,
             cycle_mode=cycle_mode,
             fan_level=fan_level,
+            **extra,
         )
+
+    def _clear_pending(self) -> None:
+        """Forget the settings that only apply to the start just sent."""
+        self._pending_temperature = None
+        self.coordinator.climate_wind_mode = None
+        self.coordinator.climate_compressor = None
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """Set HVAC mode (on/off)."""
@@ -255,7 +268,7 @@ class BydClimate(BydActionEntity, ClimateEntity):
                 self._start_climate(car, temp),
                 command="start_climate",
             )
-            self._pending_temperature = None
+            self._clear_pending()
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set target temperature."""
@@ -295,7 +308,7 @@ class BydClimate(BydActionEntity, ClimateEntity):
             self._start_climate(car, temp_c),
             command="start_climate",
         )
-        self._pending_temperature = None
+        self._clear_pending()
 
     async def async_set_fan_mode(self, fan_mode: str) -> None:
         """Set the fan level, applied now if running, else on the next start."""

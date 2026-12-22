@@ -103,7 +103,12 @@ def _off_climate() -> Any:
     climate._execute_car_command = AsyncMock()  # type: ignore[method-assign]
     climate.async_write_ha_state = MagicMock()
     car = MagicMock()
-    climate.coordinator = SimpleNamespace(car=car, climate_fresh_air=False)
+    climate.coordinator = SimpleNamespace(
+        car=car,
+        climate_fresh_air=False,
+        climate_wind_mode=None,
+        climate_compressor=None,
+    )
     return climate
 
 
