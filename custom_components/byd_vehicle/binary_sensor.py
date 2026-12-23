@@ -16,6 +16,7 @@ from homeassistant.const import STATE_ON, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
+from pybyd import VehicleSnapshot
 from pybyd.models.realtime import (
     DoorOpenState,
     SentryStatus,
@@ -42,6 +43,8 @@ class BydBinarySensorDescription(BinarySensorEntityDescription):
     # Use the restored / last value only until the source has data; after
     # that a missing reading is unknown rather than a stale remembered one.
     restore_only_until_data: bool = False
+    # Never filled from the saved readings, eg a sleeping car isn't online.
+    live_only: bool = False
 
 
 def _is_charging_from_realtime(obj: Any) -> bool | None:
@@ -145,6 +148,7 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[BydBinarySensorDescription, ...] = (
         source="realtime",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         value_fn=lambda r: r.is_online,
+        live_only=True,
     ),
     BydBinarySensorDescription(
         key="is_charging",
@@ -608,6 +612,12 @@ class BydBinarySensor(BydVehicleEntity, BinarySensorEntity, RestoreEntity):
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+
+    def _snapshot(self) -> VehicleSnapshot | None:
+        """Return the snapshot, with the last known readings while asleep."""
+        if self.entity_description.live_only:
+            return self.coordinator.data
+        return self.coordinator.display_data
 
     def _resolve_value(self) -> bool | None:
         """Extract the current value using the description's extraction logic."""

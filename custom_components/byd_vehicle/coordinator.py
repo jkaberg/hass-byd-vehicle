@@ -71,6 +71,7 @@ from .const import (
     DEFAULT_MQTT_ENABLED,
     DOMAIN,
 )
+from .last_readings import LastReadings
 from .plans import async_warm_plan_zones
 
 _LOGGER = logging.getLogger(__name__)
@@ -601,6 +602,21 @@ class _ReschedulingCoordinator(DataUpdateCoordinator[VehicleSnapshot]):
 
     _refresh_due: float | None = None
 
+    _vin: str
+    # Set by async_setup_entry before the first refresh.
+    last_readings: LastReadings | None = None
+
+    @property
+    def display_data(self) -> VehicleSnapshot | None:
+        """Snapshot for sensors, with gaps filled from the last readings.
+
+        Only for showing values. Anything that decides what to send to the
+        car must read ``data``.
+        """
+        if self.last_readings is None:
+            return self.data
+        return self.last_readings.fill(self._vin, self.data)
+
     @callback
     def _schedule_refresh(self) -> None:
         """Schedule a refresh and remember when it is due."""
@@ -751,6 +767,8 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
     @callback
     def _async_handle_state_push(self, snapshot: VehicleSnapshot) -> None:
         """Update from a state-engine push and reset next poll from this update."""
+        if self.last_readings is not None:
+            self.last_readings.async_update(self._vin, snapshot)
         previous_snapshot = self.data
         self._schedule_hvac_final_reconcile_if_needed(snapshot)
         self._apply_charge_cadence(snapshot)

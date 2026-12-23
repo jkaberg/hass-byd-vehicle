@@ -51,6 +51,7 @@ from .const import (
 )
 from .coordinator import BydApi, BydDataUpdateCoordinator, BydGpsUpdateCoordinator
 from .device_fingerprint import async_generate_device_profile
+from .last_readings import LastReadings, async_remove_last_readings
 from .plans import (
     commands_from_call,
     default_plan,
@@ -288,6 +289,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     coordinators: dict[str, BydDataUpdateCoordinator] = {}
     gps_coordinators: dict[str, BydGpsUpdateCoordinator] = {}
+    last_readings = LastReadings(hass, entry.entry_id)
+    await last_readings.async_load()
 
     for vehicle in vehicles:
         vin = vehicle.vin
@@ -299,6 +302,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             vin,
             poll_interval,
         )
+        telemetry_coordinator.last_readings = last_readings
         gps_coordinator = BydGpsUpdateCoordinator(
             hass,
             api,
@@ -307,6 +311,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             gps_interval,
             telemetry_coordinator=telemetry_coordinator,
         )
+        gps_coordinator.last_readings = last_readings
         coordinators[vin] = telemetry_coordinator
         gps_coordinators[vin] = gps_coordinator
 
@@ -366,6 +371,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "api": api,
         "coordinators": coordinators,
         "gps_coordinators": gps_coordinators,
+        "last_readings": last_readings,
         "options_snapshot": dict(entry.options),
     }
 
@@ -387,6 +393,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry_data = hass.data[DOMAIN].pop(entry.entry_id, None)
         if entry_data and "api" in entry_data:
             await entry_data["api"].async_shutdown()
+        if entry_data and "last_readings" in entry_data:
+            await entry_data["last_readings"].async_flush()
         _LOGGER.debug("Unloaded BYD config entry %s", entry.entry_id)
         # Unregister services when no entries remain.
         if not hass.data.get(DOMAIN):
@@ -394,6 +402,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     else:
         _LOGGER.debug("BYD config entry %s unload returned False", entry.entry_id)
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Delete the saved readings when the config entry is removed."""
+    await async_remove_last_readings(hass, entry.entry_id)
 
 
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
