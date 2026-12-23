@@ -88,7 +88,7 @@ def _snapshot(realtime: bool = True, gps: bool = True) -> VehicleSnapshot:
 
 
 def _readings() -> LastReadings:
-    return LastReadings(None, "entry")  # type: ignore[arg-type]
+    return LastReadings(None, "entry")
 
 
 def _restarted() -> LastReadings:
@@ -247,6 +247,6 @@ def test_removing_the_entry_deletes_the_file() -> None:
     _restarted()
     assert FakeStore.disk
 
-    asyncio.run(module.async_remove_last_readings(None, "entry"))  # type: ignore[arg-type]
+    asyncio.run(module.async_remove_last_readings(None, "entry"))
 
     assert not FakeStore.disk
