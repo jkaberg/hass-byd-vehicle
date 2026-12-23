@@ -31,6 +31,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
+from pybyd import VehicleSnapshot
 from pybyd.models.realtime import TirePressureUnit
 from pybyd.models.vehicle import EnergyType, Vehicle
 
@@ -1445,6 +1446,10 @@ class BydSensor(BydVehicleEntity, SensorEntity):
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+
+    def _snapshot(self) -> VehicleSnapshot | None:
+        """Return the snapshot, with the last known readings while asleep."""
+        return self.coordinator.display_data
 
     def _resolve_value(self) -> Any:
         """Extract the current value using the description's extraction logic."""

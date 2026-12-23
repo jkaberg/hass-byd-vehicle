@@ -120,7 +120,8 @@ def _sensors(
             dict(raw), context={"energy_type": energy_type}
         )
         realtime = apply_realtime_filters(realtime, incoming)
-    coordinator: Any = SimpleNamespace(data=SimpleNamespace(realtime=realtime))
+    snapshot = SimpleNamespace(realtime=realtime)
+    coordinator: Any = SimpleNamespace(data=snapshot, display_data=snapshot)
     vehicle: Any = None
     return {
         key: BydSensor(coordinator, "VIN", vehicle, DESCRIPTIONS[key]) for key in KEYS
