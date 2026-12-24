@@ -11,5 +11,5 @@
   "requirements": [
     "pybyd==0.0.99b1"
   ],
-  "version": "0.0.119"
+  "version": "0.0.120-beta.1"
 }
