@@ -528,6 +528,16 @@
           "low": "Baixa",
           "high": "Alta"
         }
+      },
+      "climate_airflow": {
+        "name": "Flux d'aire climàtic",
+        "state": {
+          "face": "Cara",
+          "face_foot": "Cara i peus",
+          "foot": "Peus",
+          "foot_defrost": "Peus i parabrisa",
+          "defrost": "Parabrisa"
+        }
       }
     },
     "switch": {
@@ -557,6 +567,9 @@
       },
       "ota_auto_upgrade": {
         "name": "Actualització automàtica nocturna"
+      },
+      "climate_compressor": {
+        "name": "Compressor de climatització A/C"
       }
     },
     "time": {
