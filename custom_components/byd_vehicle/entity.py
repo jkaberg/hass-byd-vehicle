@@ -10,9 +10,11 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from pybyd import (
+    BydApiError,
     BydControlPasswordError,
     BydEndpointNotSupportedError,
     BydRemoteControlError,
+    BydTransportError,
     VehicleSnapshot,
 )
 from pybyd.models.energy import EnergyConsumption
@@ -21,7 +23,7 @@ from pybyd.models.hvac import HvacOverallStatus, HvacStatus
 from pybyd.models.realtime import VehicleRealtimeData
 from pybyd.models.vehicle import Vehicle
 
-from .const import DEFAULT_CLIMATE_TEMP, DOMAIN
+from .const import DOMAIN
 from .coordinator import BydDataUpdateCoordinator, get_vehicle_display
 
 _LOGGER = logging.getLogger(__name__)
@@ -323,6 +325,39 @@ class BydActionEntity(BydVehicleEntity):
         if not self.coordinator.has_operation_pin:
             raise HomeAssistantError(self._command_pin_error_message())
 
+    async def _async_running_setpoint(self, car: Any) -> float:
+        """Target temperature of the running session, read again if unknown.
+
+        Every climate command carries a temperature, so changing another
+        setting without knowing it would overwrite the user's choice.
+        """
+
+        def _reported() -> float | None:
+            hvac = self._get_hvac_status()
+            temp = hvac.main_setting_temp_new if hvac is not None else None
+            temp_min, temp_max = car.hvac.temp_range
+            if temp is None or not temp_min <= temp <= temp_max:
+                return None
+            return float(temp)
+
+        temp = _reported()
+        if temp is None:
+            try:
+                await car.update_hvac()
+            except (BydApiError, BydTransportError) as exc:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="climate_read_failed",
+                    translation_placeholders={"error": str(exc)},
+                ) from exc
+            self.coordinator.async_set_updated_data(car.state)
+            temp = _reported()
+        if temp is None:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="climate_setpoint_unknown"
+            )
+        return temp
+
 
 class BydClimateSettingEntity(BydActionEntity):
     """Base for a climate setting that is live while climate is running.
@@ -341,11 +376,7 @@ class BydClimateSettingEntity(BydActionEntity):
         car = self.coordinator.car
         if car is None:
             raise HomeAssistantError("The vehicle is not ready yet, try again")
-        temp_min, temp_max = car.hvac.temp_range
-        hvac = self._get_hvac_status()
-        temp = hvac.main_setting_temp_new if hvac is not None else None
-        if temp is None or not temp_min <= temp <= temp_max:
-            temp = max(temp_min, min(temp_max, DEFAULT_CLIMATE_TEMP))
+        temp = await self._async_running_setpoint(car)
         await self._execute_car_command(
             car.hvac.start(
                 temperature=temp, duration=self._climate_duration, **settings

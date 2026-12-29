@@ -885,6 +885,24 @@
     },
     "ota_write_failed": {
       "message": "Changing night auto-upgrade failed: {error}"
+    },
+    "ota_time_unknown": {
+      "message": "The car hasn't reported a night auto-upgrade time. Set the time first."
+    },
+    "ota_switch_unknown": {
+      "message": "The car hasn't reported whether night auto-upgrade is on. Turn it on or off first."
+    },
+    "schedule_read_failed": {
+      "message": "Reading the current charging schedule failed, so nothing was changed: {error}"
+    },
+    "schedule_unknown": {
+      "message": "The car hasn't reported a complete charging schedule, so nothing was changed. Set an end time before turning off charge to full, or set the whole schedule with the Save charging schedule action."
+    },
+    "climate_read_failed": {
+      "message": "Reading the current climate settings failed, so nothing was changed: {error}"
+    },
+    "climate_setpoint_unknown": {
+      "message": "The car hasn't reported its target temperature, so nothing was changed. Set a temperature first."
     }
   }
 }

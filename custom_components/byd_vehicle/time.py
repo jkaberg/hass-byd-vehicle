@@ -77,9 +77,9 @@ class BydStartTimeEntity(BydVehicleEntity, TimeEntity):
 
     async def async_set_value(self, value: datetime.time) -> None:
         """Set the start time."""
+        await self.coordinator.async_request_schedule_update("start_time", value)
         self._optimistic_state = value
         self.async_write_ha_state()
-        await self.coordinator.async_request_schedule_update("start_time", value)
 
 
 class BydEndTimeEntity(BydVehicleEntity, TimeEntity):
@@ -103,13 +103,11 @@ class BydEndTimeEntity(BydVehicleEntity, TimeEntity):
 
     @property
     def available(self) -> bool:
-        """Hide end_time when the schedule is set to charge until full."""
-        if not super().available:
-            return False
-        charge = self._charge()
-        if charge is None:
-            return False
-        return not bool(getattr(charge, "charge_until_full", False))
+        """Available once the schedule was read.
+
+        Also while charging until full: setting a time is how to leave that.
+        """
+        return super().available and self._charge() is not None
 
     @property
     def native_value(self) -> datetime.time | None:
@@ -132,10 +130,10 @@ class BydEndTimeEntity(BydVehicleEntity, TimeEntity):
         super()._handle_coordinator_update()
 
     async def async_set_value(self, value: datetime.time) -> None:
-        """Set the end time."""
+        """Set the end time, which also turns off charging until full."""
+        await self.coordinator.async_request_schedule_update("end_time", value)
         self._optimistic_state = value
         self.async_write_ha_state()
-        await self.coordinator.async_request_schedule_update("end_time", value)
 
 
 def parse_hmm(value: str) -> datetime.time | None:

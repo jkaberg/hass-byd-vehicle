@@ -7,9 +7,15 @@ import logging
 from typing import Any
 
 import voluptuous as vol
+from aiohttp import CookieJar
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 from pybyd import (
     VALID_CLIMATE_DURATIONS,
     BydApiError,
@@ -46,6 +52,8 @@ from .const import (
 from .device_fingerprint import async_generate_device_profile
 
 _LOGGER = logging.getLogger(__name__)
+
+_PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
 _CLIMATE_DURATION_LABELS: dict[int, str] = {
@@ -124,7 +132,6 @@ def _defaults_from_input(user_input: dict[str, Any]) -> dict[str, Any]:
 async def _validate_input(
     hass: HomeAssistant, data: dict[str, Any], device_profile: dict[str, str]
 ) -> None:
-    session = async_get_clientsession(hass)
     country_name = data[CONF_COUNTRY_CODE]
     country_code, language, base_url = get_country_connection_settings(country_name)
     time_zone = hass.config.time_zone or "UTC"
@@ -138,12 +145,19 @@ async def _validate_input(
         device=DeviceProfile(**device_profile),
         control_pin=data.get(CONF_CONTROL_PIN) or None,
     )
-    async with BydClient(config, session=session) as client:
-        await client.login()
-        vehicles = await client.get_vehicles()
-        # Verify the control PIN if one was provided.
-        if data.get(CONF_CONTROL_PIN) and vehicles:
-            await client.verify_command_access(vehicles[0].vin)
+    # own cookie jar, so the login isn't mixed with another account's cookies
+    session = async_create_clientsession(
+        hass, auto_cleanup=False, cookie_jar=CookieJar(unsafe=True)
+    )
+    try:
+        async with BydClient(config, session=session) as client:
+            await client.login()
+            vehicles = await client.get_vehicles()
+            # Verify the control PIN if one was provided.
+            if data.get(CONF_CONTROL_PIN) and vehicles:
+                await client.verify_command_access(vehicles[0].vin)
+    finally:
+        session.detach()
 
 
 class BydVehicleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
@@ -176,11 +190,13 @@ class BydVehicleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: i
         return vol.Schema(
             {
                 vol.Required("username", default=defaults.get("username", "")): str,
-                vol.Required("password", default=defaults.get("password", "")): str,
+                vol.Required(
+                    "password", default=defaults.get("password", "")
+                ): _PASSWORD_SELECTOR,
                 vol.Optional(
                     CONF_CONTROL_PIN,
                     default=defaults.get(CONF_CONTROL_PIN, ""),
-                ): str,
+                ): _PASSWORD_SELECTOR,
                 vol.Required(
                     CONF_COUNTRY_CODE,
                     default=country_label,

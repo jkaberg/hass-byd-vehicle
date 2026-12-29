@@ -70,7 +70,7 @@ def _client() -> Any:
     _Client.rejects = 0
     with (
         patch.object(config_flow, "BydClient", _Client),
-        patch.object(config_flow, "async_get_clientsession", MagicMock()),
+        patch.object(config_flow, "async_create_clientsession", MagicMock()),
     ):
         yield
 
