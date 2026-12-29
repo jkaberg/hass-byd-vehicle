@@ -1,38 +1,56 @@
-# BYD Vehicle Integration for Home Assistant
+<p align="center">
+  <img src="custom_components/byd_vehicle/brand/logo.png" alt="BYD" width="240">
+</p>
 
-Home Assistant custom integration for BYD vehicles, powered by [pyBYD](https://github.com/jkaberg/pyBYD).
+# BYD Vehicle for Home Assistant
+
+See and control your BYD in Home Assistant: battery and range, charging, climate, locks, location and more. It uses the same cloud as the BYD app, so there is no extra hardware to install.
 
 [![GitHub Release](https://img.shields.io/github/v/release/jkaberg/hass-byd-vehicle)](https://github.com/jkaberg/hass-byd-vehicle/releases)
-[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![HACS](https://img.shields.io/badge/HACS-Integration-41BDF5.svg)](https://hacs.xyz)
 [![Hassfest](https://github.com/jkaberg/hass-byd-vehicle/actions/workflows/hassfest.yaml/badge.svg)](https://github.com/jkaberg/hass-byd-vehicle/actions/workflows/hassfest.yaml)
 [![HACS Validation](https://github.com/jkaberg/hass-byd-vehicle/actions/workflows/hacs.yaml/badge.svg)](https://github.com/jkaberg/hass-byd-vehicle/actions/workflows/hacs.yaml)
 [![License](https://img.shields.io/github/license/jkaberg/hass-byd-vehicle)](LICENSE)
 [![Matrix](https://img.shields.io/matrix/hass-byd-vehicle%3Akaberg.me?server_fqdn=matrix.kaberg.me&fetchMode=summary)](https://matrix.to/#/#hass-byd-vehicle:kaberg.me)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jkaberg)
 
-> [!NOTE]
-> The integration and pyBYD are nearing feature complete. A small number of API values still need final mapping/validation. Follow ongoing mapping work in pyBYD issue #20: https://github.com/jkaberg/pyBYD/issues/20
+[Features](#features) · [Installation](#installation) · [Setup](#initial-setup) · [Actions](#actions) · [Example](#example-automation) · [Limitations](#good-to-know) · [Help](#help)
+
+## Features
+
+- **Battery and range:** charge level, range, charging state, time to full, power and energy consumption. Fuel level and fuel range on hybrids.
+- **Charging:** start charging, and set the car's charging schedule.
+- **Climate:** start and stop the A/C, set temperature and fan speed, fresh air or recirculation, seat heating and ventilation, steering wheel heating and battery heating.
+- **Climate plans:** create, change, run and schedule the plans from the BYD app.
+- **Doors and windows:** lock and unlock, open and close windows and trunk, and see what is open.
+- **Location:** a device tracker for the map and zones, plus flash lights and find car.
+- **Health:** tire pressures, warnings, firmware updates and service history.
+- **Push updates:** changes arrive over MQTT when BYD sends them, with polling as the fallback.
+- **Several cars:** each car on the account gets its own device and poll intervals.
+
+What you get depends on the car, the region and, for a shared car, the permissions the owner gave you. Features the car reports as unsupported are left out.
+
+## Requirements
+
+- A BYD account with the car added in the BYD app. Accounts from 101 countries can be selected during setup.
+- A control PIN set in the BYD app, if you want to control the car and not only read from it.
+- An up to date Home Assistant. The current version is tested with 2026.11.
+- [HACS](https://hacs.xyz), for the easy way to install and update.
 
 ## Installation
 
-### Option 1: HACS (Custom Repository)
+### Option 1: HACS
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jkaberg&repository=hass-byd-vehicle&category=Integration)
 
-1. Open HACS → **Integrations**.
-2. Open the menu (**⋮**) → **Custom repositories**.
-3. Add `https://github.com/jkaberg/hass-byd-vehicle` as **Integration**.
-4. Install **BYD Vehicle**.
-5. Restart Home Assistant.
-6. Add **BYD Vehicle** from **Settings → Devices & Services**.
+1. Click the button above, or search for **BYD Vehicle** in HACS.
+2. Not in the search? Open the menu (**⋮**) → **Custom repositories** and add `https://github.com/jkaberg/hass-byd-vehicle` as **Integration**.
+3. Select **Download** and restart Home Assistant.
 
 ### Option 2: Manual
 
-1. Open your Home Assistant config directory.
-2. Create `custom_components/` if needed.
-3. Copy `custom_components/byd_vehicle/` from this repository into your HA config.
-4. Restart Home Assistant.
-5. Add **BYD Vehicle** from **Settings → Devices & Services**.
+1. Copy `custom_components/byd_vehicle/` from the [latest release](https://github.com/jkaberg/hass-byd-vehicle/releases/latest) into `custom_components/` in your Home Assistant config directory. Create the directory if needed.
+2. Restart Home Assistant.
 
 ### Try a beta
 
@@ -47,20 +65,22 @@ You will be offered the stable version when it's released, also if you turn the 
 
 ## Initial setup
 
-Configuration is UI-only via Home Assistant config flow.
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=byd_vehicle)
+
+Click the button above, or go to **Settings → Devices & services → Add integration** and pick **BYD Vehicle**. Everything is set up in the UI.
 
 > [!TIP]
-> Use an dedicated BYD account for the integration, that way you won't be logged out from the BYD app on your main account - see [here](https://www.youtube.com/watch?v=DRzsjYHjlqQ) for instructions.
+> Use a dedicated BYD account for the integration, that way you won't be logged out from the BYD app on your main account - see [here](https://www.youtube.com/watch?v=DRzsjYHjlqQ) for instructions.
 
 > [!IMPORTANT]
-> If you intend to control the car via the integration (turn on/off A/C, lock the car etc.), it's crucial that you set up an operation/control PIN in the BYD app prior to setting up this integration. This also applies if you use an dedicated account for the integration, which means the dedicated account must also set an control PIN.
+> If you intend to control the car via the integration (turn on/off A/C, lock the car etc.), it's crucial that you set up an operation/control PIN in the BYD app prior to setting up this integration. This also applies if you use a dedicated account for the integration, which means the dedicated account must also set a control PIN.
 
 | Field | Required | Default | Description |
 |---|---|---|---|
-| Username | Yes | — | BYD account username (email/phone). |
-| Password | Yes | — | BYD account password. The BYD app only uses the first 21 characters, see below. |
+| Username | Yes | - | BYD account username (email/phone). |
+| Password | Yes | - | BYD account password. The BYD app only uses the first 21 characters, see below. |
 | Country | Yes | United Kingdom | Country used for country code and language. |
-| Control PIN | No | — | Optional PIN used for remote commands. |
+| Control PIN | No | - | Optional PIN used for remote commands. |
 | Climate duration | No | 10 | Climate run time in minutes. |
 | MQTT push updates | No | On | Receives command results and telemetry pushes over MQTT. |
 | Show BYD inbox messages as notifications | No | Off | Polls the account inbox (at most every 15 min) and posts new messages, eg charging started/stopped, as HA notifications. Adds a "Latest notification" sensor. |
@@ -72,14 +92,70 @@ Configuration is UI-only via Home Assistant config flow.
 > [!WARNING]
 > The BYD app silently cuts passwords off after 21 characters, both when the account is created and at login. If your password is longer (eg one generated by a password manager), your real password is only the first 21 characters, so enter just those here. See [#147](https://github.com/jkaberg/hass-byd-vehicle/issues/147#issuecomment-4603235378).
 
-## After setup
+## Actions
 
-Entity updates are cloud-polled, poll intervals are exposed as entities and can be tuned using automations.
+| Action | What it does |
+|---|---|
+| `byd_vehicle.start_charging` | Start charging now. |
+| `byd_vehicle.save_charging_schedule` | Set the whole charging schedule: start, end or until full, and which days. |
+| `byd_vehicle.list_climate_plans` | Return the climate plans. |
+| `byd_vehicle.create_climate_plan`, `update_climate_plan`, `delete_climate_plan` | Manage climate plans. |
+| `byd_vehicle.run_climate_plan` | Run a climate plan now. |
+| `byd_vehicle.set_default_climate_plan` | Make a climate plan the default. |
+| `byd_vehicle.fetch_realtime`, `fetch_gps`, `fetch_hvac`, `fetch_charging`, `fetch_energy` | Read from the BYD cloud now. Mostly for troubleshooting. |
 
-> [!TIP]
-> Frequent polling can cause noticeable battery drain. Adjust the polling interval to find your ideal balance between real-time updates and battery drain.
+All fields are described under **Developer Tools → Actions**.
 
-## Documentation
+## Example automation
 
-- Troubleshooting: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
-- Contributing: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
+Warm up the car at 07:00 on weekdays when it's below 5 °C outside. Replace the entity ids with your own:
+
+```yaml
+alias: Warm up the car
+triggers:
+  - trigger: time
+    at: "07:00:00"
+conditions:
+  - condition: time
+    weekday: [mon, tue, wed, thu, fri]
+  - condition: numeric_state
+    entity_id: sensor.outdoor_temperature
+    below: 5
+actions:
+  - action: climate.set_temperature
+    target:
+      entity_id: climate.your_car_climate
+    data:
+      temperature: 22
+  - action: climate.set_hvac_mode
+    target:
+      entity_id: climate.your_car_climate
+    data:
+      hvac_mode: heat_cool
+```
+
+## Good to know
+
+- **Cloud only.** If the BYD cloud is down, or the car has no signal, values are old and commands fail.
+- **Polling uses battery.** Frequent polling can drain the car noticeably. Telemetry and GPS are read every 5 minutes by default, and both intervals are entities you can change from automations. There is also a switch to turn polling off.
+- **Charging can be started, not stopped.** BYD's cloud has no working stop command.
+- **Settings are never guessed.** Changing one part of the charging schedule, climate or night auto-upgrade sends the rest along. If the car hasn't reported the rest, you get an error and nothing is sent.
+- **Mapping is still ongoing.** A few API values are not confirmed on every model, see [pyBYD#20](https://github.com/jkaberg/pyBYD/issues/20).
+
+## Removal
+
+1. Go to **Settings → Devices & services → BYD Vehicle**, open the menu (**⋮**) and select **Delete**.
+2. Remove **BYD Vehicle** in HACS, or delete `custom_components/byd_vehicle/`, and restart Home Assistant.
+
+## Help
+
+- [Troubleshooting](docs/TROUBLESHOOTING.md), including how to get debug logs
+- [Report a bug or request a feature](https://github.com/jkaberg/hass-byd-vehicle/issues/new/choose)
+- [Matrix chat](https://matrix.to/#/#hass-byd-vehicle:kaberg.me)
+- [Contributing](docs/CONTRIBUTING.md)
+
+Built on [pyBYD](https://github.com/jkaberg/pyBYD), which can be used on its own.
+
+## Disclaimer
+
+This is an unofficial project, not affiliated with or endorsed by BYD. BYD and its logo are trademarks of their owner. You are responsible for the commands you send to your car.
