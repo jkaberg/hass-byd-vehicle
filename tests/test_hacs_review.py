@@ -260,6 +260,8 @@ async def test_missing_upgrade_time_is_read_first() -> None:
     [
         ({"auto_upgrade_switch": "0"}, {"enabled": True}, "ota_time_unknown"),
         ({"auto_upgrade_time": "4:30"}, {"at": "3:00"}, "ota_switch_unknown"),
+        ({}, {"enabled": True}, "ota_settings_unknown"),
+        ({}, {"at": "3:00"}, "ota_settings_unknown"),
     ],
 )
 @pytest.mark.asyncio

@@ -1557,7 +1557,14 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
                 await self.async_get_ota()
                 new_enabled, new_at = _merged()
             if new_enabled is None or new_at is None:
-                missing = "time" if new_at is None else "switch"
+                ota = self._ota
+                if ota is None or not (
+                    ota.auto_upgrade_switch or ota.auto_upgrade_time
+                ):
+                    # setting either one needs the other, so neither can go first
+                    missing = "settings"
+                else:
+                    missing = "time" if new_at is None else "switch"
                 raise HomeAssistantError(
                     translation_domain=DOMAIN,
                     translation_key=f"ota_{missing}_unknown",

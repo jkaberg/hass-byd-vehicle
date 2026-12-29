@@ -904,6 +904,9 @@
     "ota_time_unknown": {
       "message": "The car hasn't reported a night auto-upgrade time. Set the time first."
     },
+    "ota_settings_unknown": {
+      "message": "The car hasn't reported its night auto-upgrade settings. Set them once in the BYD app, then try again."
+    },
     "ota_switch_unknown": {
       "message": "The car hasn't reported whether night auto-upgrade is on. Turn it on or off first."
     },
