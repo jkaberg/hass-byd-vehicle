@@ -79,6 +79,8 @@ _LOGGER = logging.getLogger(__name__)
 _HA_EVENT_COMMAND_LIFECYCLE: str = f"{DOMAIN}_command_lifecycle"
 
 _AUTH_ERRORS = (BydAuthenticationError, BydSessionExpiredError)
+# "Network busy": the login was refused, but not because of the credentials.
+_LOGIN_BUSY_CODES = frozenset({"1008", "1033"})
 # BYD cloud rejects GPS calls with this code while location access is off in
 # the BYD app's Privacy settings. A fresh login alone does not clear it.
 _LOCATION_PERMISSION_CODE = "8002"
@@ -146,6 +148,46 @@ _RECOVERABLE_ERRORS = (
     BydRateLimitError,
     BydEndpointNotSupportedError,
 )
+
+
+def _translate_auth_error(exc: BydAuthenticationError) -> HomeAssistantError:
+    """Return the error Home Assistant expects for a failed login.
+
+    ``ConfigEntryAuthFailed`` stops polling and asks for new credentials, so a
+    busy cloud must not end up there.
+    """
+    if str(exc.code) in _LOGIN_BUSY_CODES:
+        return UpdateFailed(str(exc))
+    return ConfigEntryAuthFailed(str(exc))
+
+
+def _merge_schedule(charge: Any, updates: dict[str, Any]) -> dict[str, Any] | None:
+    """Apply *updates* to the schedule read from the car.
+
+    Returns the ``save_charging_schedule`` arguments, or ``None`` when a part
+    of the schedule is neither read nor given. Never fills in a guess.
+    """
+
+    def _value(key: str, attr: str) -> Any:
+        if key in updates:
+            return updates[key]
+        return getattr(charge, attr, None)
+
+    enabled = _value("enabled", "status")
+    start = _value("start_time", "start_time")
+    charge_way = _value("pattern", "charge_way")
+    to_full = _value("charge_to_full", "charge_until_full")
+    end = _value("end_time", "end_time")
+    if enabled is None or start is None or charge_way is None or to_full is None:
+        return None
+    if not to_full and end is None:
+        return None
+    return {
+        "start_charge_time": start.strftime("%H:%M"),
+        "end_charge_time": "full" if to_full else end.strftime("%H:%M"),
+        "charge_way": charge_way,
+        "enabled": enabled,
+    }
 
 
 class BydApi:
@@ -494,11 +536,16 @@ class BydApi:
             if gps_coordinator is not None:
                 gps_coordinator._async_handle_state_push(snapshot)
 
-        return await client.get_car(
-            vin,
-            vehicle=vehicle,
-            on_state_changed=_on_state_changed,
-        )
+        try:
+            return await client.get_car(
+                vin,
+                vehicle=vehicle,
+                on_state_changed=_on_state_changed,
+            )
+        except _AUTH_ERRORS as exc:
+            raise _translate_auth_error(exc) from exc
+        except (BydApiError, BydTransportError) as exc:
+            raise UpdateFailed(str(exc)) from exc
 
     async def async_call(
         self,
@@ -541,7 +588,7 @@ class BydApi:
                 BydSessionExpiredError,
                 BydAuthenticationError,
             ) as retry_exc:
-                raise ConfigEntryAuthFailed(str(retry_exc)) from retry_exc
+                raise _translate_auth_error(retry_exc) from retry_exc
             except (BydApiError, BydTransportError) as retry_exc:
                 raise UpdateFailed(str(retry_exc)) from retry_exc
             except Exception as retry_exc:  # noqa: BLE001
@@ -573,7 +620,7 @@ class BydApi:
             await self._invalidate_client()
             raise UpdateFailed(str(exc)) from exc
         except BydAuthenticationError as exc:
-            raise ConfigEntryAuthFailed(str(exc)) from exc
+            raise _translate_auth_error(exc) from exc
         except BydStandbyScheduleError:
             # input the user can fix, the plan services turn it into an error
             raise
@@ -863,9 +910,8 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
 
         try:
             await car.update_hvac()
-        except _AUTH_ERRORS:
-            raise
         except _RECOVERABLE_ERRORS as exc:
+            # a rejected login included: the next poll starts the reauth
             _LOGGER.debug(
                 "Final HVAC reconcile failed: vin=%s, attempt=%s, error=%s",
                 self._vin,
@@ -1059,8 +1105,8 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
         realtime_not_ready = False
         try:
             await car.update_realtime()
-        except _AUTH_ERRORS:
-            raise
+        except _AUTH_ERRORS as exc:
+            raise _translate_auth_error(exc) from exc
         except BydEndpointNotSupportedError:
             if not self._realtime_endpoint_unsupported:
                 _LOGGER.warning(
@@ -1090,8 +1136,8 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
         if self._should_fetch_hvac(car.state, force=force_hvac or reconcile_due):
             try:
                 await car.update_hvac()
-            except _AUTH_ERRORS:
-                raise
+            except _AUTH_ERRORS as exc:
+                raise _translate_auth_error(exc) from exc
             except _RECOVERABLE_ERRORS as exc:
                 _LOGGER.warning(
                     "HVAC fetch failed: vin=%s, error=%s",
@@ -1114,8 +1160,8 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
             try:
                 await car.update_charging()
                 self._charging_fetched_at = monotonic()
-            except _AUTH_ERRORS:
-                raise
+            except _AUTH_ERRORS as exc:
+                raise _translate_auth_error(exc) from exc
             except _RECOVERABLE_ERRORS as exc:
                 _LOGGER.warning(
                     "Charging fetch failed: vin=%s, error=%s",
@@ -1494,18 +1540,34 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
         self, *, enabled: bool | None = None, at: str | None = None
     ) -> None:
         """Change night auto-upgrade, keeping whichever setting isn't given."""
-        current = self._ota
-        if enabled is None:
-            enabled = current.auto_upgrade_enabled if current else False
-        if at is None:
-            at = (current.auto_upgrade_time if current else "") or "2:00"
 
-        async def _handler(client: BydClient) -> None:
-            await client.set_ota_auto_upgrade(
-                self._vin, enabled=enabled, auto_upgrade_time=at
-            )
+        def _merged() -> tuple[bool | None, str | None]:
+            ota = self._ota
+            new_enabled, new_at = enabled, at
+            # the cloud leaves out what it doesn't know as an empty string
+            if new_enabled is None and ota is not None and ota.auto_upgrade_switch:
+                new_enabled = ota.auto_upgrade_enabled
+            if new_at is None and ota is not None:
+                new_at = ota.auto_upgrade_time or None
+            return new_enabled, new_at
 
         try:
+            new_enabled, new_at = _merged()
+            if new_enabled is None or new_at is None:
+                await self.async_get_ota()
+                new_enabled, new_at = _merged()
+            if new_enabled is None or new_at is None:
+                missing = "time" if new_at is None else "switch"
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key=f"ota_{missing}_unknown",
+                )
+
+            async def _handler(client: BydClient) -> None:
+                await client.set_ota_auto_upgrade(
+                    self._vin, enabled=new_enabled, auto_upgrade_time=new_at
+                )
+
             await self._api.async_call(
                 _handler, vin=self._vin, command="set_ota_auto_upgrade"
             )
@@ -1538,6 +1600,7 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
                 translation_key="plan_write_failed",
                 translation_placeholders={"error": str(exc)},
             ) from exc
+        await async_warm_plan_zones(self.hass, result.plans)
         self._standby_plans = result
         self._standby_plans_fetched_at = datetime.now(UTC)
         self.async_update_listeners()
@@ -1637,8 +1700,17 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
     async def async_request_schedule_update(
         self, property_name: str, new_value: Any
     ) -> None:
-        """Queue a debounced update for the charging schedule."""
-        self._pending_schedule_updates[property_name] = new_value
+        """Queue a debounced update for the charging schedule.
+
+        The cloud only takes a whole schedule, so this raises when the rest
+        of it isn't known, also after reading it again.
+        """
+        updates = {property_name: new_value}
+        if property_name == "end_time":
+            # an end time only means something when not charging until full
+            updates["charge_to_full"] = False
+        await self._async_ensure_schedule({**self._pending_schedule_updates, **updates})
+        self._pending_schedule_updates.update(updates)
 
         if self._debounce_timer is not None:
             self._debounce_timer()
@@ -1657,69 +1729,45 @@ class BydDataUpdateCoordinator(_ReschedulingCoordinator):
             _execute_update,
         )
 
+    def _read_schedule_charge(self) -> Any:
+        """Charging schedule as read from the car, ``None`` when never read."""
+        schedule = self.data.charging_schedule if self.data else None
+        return schedule.charge if schedule else None
+
+    async def _async_ensure_schedule(self, updates: dict[str, Any]) -> dict[str, Any]:
+        """Return the whole schedule with *updates*, reading it when needed."""
+        merged = _merge_schedule(self._read_schedule_charge(), updates)
+        if merged is not None:
+            return merged
+        if self._car is not None:
+            try:
+                await self._car.update_charging()
+            except (BydApiError, BydTransportError) as exc:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="schedule_read_failed",
+                    translation_placeholders={"error": str(exc)},
+                ) from exc
+            self.async_set_updated_data(self._car.state)
+            merged = _merge_schedule(self._read_schedule_charge(), updates)
+        if merged is None:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="schedule_unknown"
+            )
+        return merged
+
     async def _async_execute_schedule_update(self) -> None:
         """Execute the pending schedule update."""
         if not self._pending_schedule_updates:
             self.update_pending = False
             return
 
-        current_enabled = True
-        current_charge_to_full = True
-        current_start_time = "22:00"
-        current_end_time = "full"
-        current_charge_way = "e"
-
-        if (
-            self.data
-            and self.data.charging_schedule
-            and self.data.charging_schedule.charge
-        ):
-            charge = self.data.charging_schedule.charge
-            if charge.status is not None:
-                current_enabled = charge.status
-            if charge.charge_until_full is not None:
-                current_charge_to_full = charge.charge_until_full
-
-            if charge.start_time is not None:
-                current_start_time = charge.start_time.strftime("%H:%M")
-            if charge.end_time is not None:
-                current_end_time = charge.end_time.strftime("%H:%M")
-
-            if charge.charge_way is not None:
-                current_charge_way = charge.charge_way
-
-        updates = self._pending_schedule_updates
-
-        enabled = updates.get("enabled", current_enabled)
-        charge_to_full = updates.get("charge_to_full", current_charge_to_full)
-        pattern = updates.get("pattern", current_charge_way)
-        start_time_obj = updates.get("start_time")
-        end_time_obj = updates.get("end_time")
-
-        start_charge_time = (
-            start_time_obj.strftime("%H:%M") if start_time_obj else current_start_time
-        )
-
-        if charge_to_full:
-            end_charge_time = "full"
-        else:
-            end_charge_time = (
-                end_time_obj.strftime("%H:%M") if end_time_obj else current_end_time
-            )
-            if end_charge_time == "full":
-                end_charge_time = "06:00"
-
-        charge_way = pattern
-
+        updates = dict(self._pending_schedule_updates)
         self._pending_schedule_updates.clear()
 
         try:
-            await self.async_save_charging_schedule(
-                start_charge_time=start_charge_time,
-                end_charge_time=end_charge_time,
-                charge_way=charge_way,
-                enabled=enabled,
-            )
+            schedule = await self._async_ensure_schedule(updates)
+            await self.async_save_charging_schedule(**schedule)
         except Exception as exc:
             _LOGGER.error("Debounced schedule save failed: %s", exc)
         finally:
@@ -1972,8 +2020,8 @@ class BydGpsUpdateCoordinator(_ReschedulingCoordinator):
 
         try:
             await car.update_gps()
-        except _AUTH_ERRORS:
-            raise
+        except _AUTH_ERRORS as exc:
+            raise _translate_auth_error(exc) from exc
         except BydDataUnavailableError:
             self._location_denied = False
             _LOGGER.debug(

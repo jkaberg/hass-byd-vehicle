@@ -74,7 +74,7 @@ async def test_toggle_while_off_only_stores_the_setting() -> None:
 
 @pytest.mark.asyncio
 async def test_rejected_command_keeps_the_setting() -> None:
-    switch = _switch(status=1, cycleChoice=2)
+    switch = _switch(status=1, cycleChoice=2, mainSettingTempNew=22)
     switch._execute_car_command.side_effect = HomeAssistantError("rejected")
     with pytest.raises(HomeAssistantError):
         await switch.async_turn_on()

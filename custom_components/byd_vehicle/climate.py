@@ -323,10 +323,9 @@ class BydClimate(BydActionEntity, ClimateEntity):
         car = self.coordinator.car
         if car is None:
             return
+        temp = await self._async_running_setpoint(car)
         await self._execute_car_command(
-            self._start_climate(
-                car, self.target_temperature or self._DEFAULT_TEMP_C, fan_level=level
-            ),
+            self._start_climate(car, temp, fan_level=level),
             command="start_climate",
         )
 

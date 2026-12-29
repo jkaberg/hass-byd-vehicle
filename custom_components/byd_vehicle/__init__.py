@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from datetime import datetime, tzinfo
 from typing import Any
 
+from aiohttp import CookieJar
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import (
@@ -21,7 +22,7 @@ from homeassistant.exceptions import (
     HomeAssistantError,
 )
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 from pybyd import BydClient
@@ -248,7 +249,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             },
         )
 
-    session = async_get_clientsession(hass)
+    # pyBYD keeps its login cookies in the session, so accounts can't share one.
+    # Home Assistant detaches it when the entry unloads.
+    session = async_create_clientsession(hass, cookie_jar=CookieJar(unsafe=True))
     api = BydApi(hass, entry, session)
 
     async def _fetch_vehicles(client: BydClient) -> list:

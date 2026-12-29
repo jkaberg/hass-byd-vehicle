@@ -361,15 +361,15 @@ class BydScheduleEnabledSwitch(BydVehicleEntity, SwitchEntity):
 
     async def async_turn_on(self, **_kwargs: Any) -> None:
         """Enable schedule."""
+        await self.coordinator.async_request_schedule_update("enabled", True)
         self._optimistic_state = True
         self.async_write_ha_state()
-        await self.coordinator.async_request_schedule_update("enabled", True)
 
     async def async_turn_off(self, **_kwargs: Any) -> None:
         """Disable schedule."""
+        await self.coordinator.async_request_schedule_update("enabled", False)
         self._optimistic_state = False
         self.async_write_ha_state()
-        await self.coordinator.async_request_schedule_update("enabled", False)
 
 
 class BydChargeToFullSwitch(BydVehicleEntity, SwitchEntity):
@@ -408,15 +408,15 @@ class BydChargeToFullSwitch(BydVehicleEntity, SwitchEntity):
 
     async def async_turn_on(self, **_kwargs: Any) -> None:
         """Turn on charge to full."""
+        await self.coordinator.async_request_schedule_update("charge_to_full", True)
         self._optimistic_state = True
         self.async_write_ha_state()
-        await self.coordinator.async_request_schedule_update("charge_to_full", True)
 
     async def async_turn_off(self, **_kwargs: Any) -> None:
         """Turn off charge to full."""
+        await self.coordinator.async_request_schedule_update("charge_to_full", False)
         self._optimistic_state = False
         self.async_write_ha_state()
-        await self.coordinator.async_request_schedule_update("charge_to_full", False)
 
 
 class BydRepeatDailySwitch(BydVehicleEntity, SwitchEntity):
@@ -455,15 +455,15 @@ class BydRepeatDailySwitch(BydVehicleEntity, SwitchEntity):
 
     async def async_turn_on(self, **_kwargs: Any) -> None:
         """Turn on repeat daily."""
+        await self.coordinator.async_request_schedule_update("pattern", "e")
         self._optimistic_state = True
         self.async_write_ha_state()
-        await self.coordinator.async_request_schedule_update("pattern", "e")
 
     async def async_turn_off(self, **_kwargs: Any) -> None:
         """Turn off repeat daily."""
+        await self.coordinator.async_request_schedule_update("pattern", "s")
         self._optimistic_state = False
         self.async_write_ha_state()
-        await self.coordinator.async_request_schedule_update("pattern", "s")
 
 
 class BydClimateFreshAirSwitch(BydClimateSettingEntity, RestoreEntity, SwitchEntity):
