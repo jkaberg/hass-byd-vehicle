@@ -7,9 +7,9 @@
 See and control your BYD in Home Assistant: battery and range, charging, climate, locks, location and more. It uses the same cloud as the BYD app, so there is no extra hardware to install.
 
 [![GitHub Release](https://img.shields.io/github/v/release/jkaberg/hass-byd-vehicle)](https://github.com/jkaberg/hass-byd-vehicle/releases)
-[![HACS](https://img.shields.io/badge/HACS-Integration-41BDF5.svg)](https://hacs.xyz)
+[![Home Assistant Marketplace](https://img.shields.io/badge/Home%20Assistant-Marketplace-18BCF2.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![Hassfest](https://github.com/jkaberg/hass-byd-vehicle/actions/workflows/hassfest.yaml/badge.svg)](https://github.com/jkaberg/hass-byd-vehicle/actions/workflows/hassfest.yaml)
-[![HACS Validation](https://github.com/jkaberg/hass-byd-vehicle/actions/workflows/hacs.yaml/badge.svg)](https://github.com/jkaberg/hass-byd-vehicle/actions/workflows/hacs.yaml)
+[![Marketplace Validation](https://github.com/jkaberg/hass-byd-vehicle/actions/workflows/hacs.yaml/badge.svg)](https://github.com/jkaberg/hass-byd-vehicle/actions/workflows/hacs.yaml)
 [![License](https://img.shields.io/github/license/jkaberg/hass-byd-vehicle)](LICENSE)
 [![Matrix](https://img.shields.io/matrix/hass-byd-vehicle%3Akaberg.me?server_fqdn=matrix.kaberg.me&fetchMode=summary)](https://matrix.to/#/#hass-byd-vehicle:kaberg.me)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jkaberg)
@@ -35,17 +35,18 @@ What you get depends on the car, the region and, for a shared car, the permissio
 - A BYD account with the car added in the BYD app. Accounts from 101 countries can be selected during setup.
 - A control PIN set in the BYD app, if you want to control the car and not only read from it.
 - An up to date Home Assistant. The current version is tested with 2026.11.
-- [HACS](https://hacs.xyz), for the easy way to install and update.
 
 ## Installation
 
-### Option 1: HACS
+### Option 1: Marketplace
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jkaberg&repository=hass-byd-vehicle&category=Integration)
+[![Open your Home Assistant instance and open BYD Vehicle in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jkaberg&repository=hass-byd-vehicle&category=integration)
 
-1. Click the button above, or search for **BYD Vehicle** in HACS.
-2. Not in the search? Open the menu (**⋮**) → **Custom repositories** and add `https://github.com/jkaberg/hass-byd-vehicle` as **Integration**.
-3. Select **Download** and restart Home Assistant.
+1. Select the button above. Or go to **Settings** > **Marketplace** and search for **BYD Vehicle**.
+2. Select **Install**, check the version and select **Install** again.
+3. Restart Home Assistant if it asks you to.
+
+The [Marketplace](https://www.home-assistant.io/integrations/marketplace/) is built into Home Assistant 2026.11 and newer. On an older version, update Home Assistant first or install manually.
 
 ### Option 2: Manual
 
@@ -56,12 +57,12 @@ What you get depends on the car, the region and, for a shared car, the permissio
 
 New features may be released as a beta first (eg `0.0.118-beta.1`), so they can be tested on real cars. You only get them if you opt in:
 
-1. Go to **Settings → Devices & services → HACS** and open the **BYD Vehicle** device.
+1. Go to **Settings → Devices & services → Marketplace** and open the **BYD Vehicle** device.
 2. Enable the **Pre-release** switch entity (it's disabled by default), wait a minute and turn it on.
 3. Install the beta like any other update and restart Home Assistant.
 4. Report back on the issue that mentions the beta - which car you have, and what worked or didn't.
 
-You will be offered the stable version when it's released, also if you turn the switch off again. To go back before that, use **Redownload** in HACS and pick the previous version.
+You will be offered the stable version when it's released, also if you turn the switch off again. To go back before that, restore a backup from before the beta.
 
 ## Initial setup
 
@@ -145,7 +146,7 @@ actions:
 ## Removal
 
 1. Go to **Settings → Devices & services → BYD Vehicle**, open the menu (**⋮**) and select **Delete**.
-2. Remove **BYD Vehicle** in HACS, or delete `custom_components/byd_vehicle/`, and restart Home Assistant.
+2. Open **BYD Vehicle** in **Settings → Marketplace**, open the menu (**⋮**) and select **Uninstall**. If you installed manually, delete `custom_components/byd_vehicle/`. Restart Home Assistant.
 
 ## Help
 

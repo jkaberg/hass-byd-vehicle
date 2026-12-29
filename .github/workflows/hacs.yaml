@@ -1,4 +1,4 @@
-name: HACS
+name: Marketplace
 
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
-      - name: HACS validation
+      - name: Marketplace validation
         uses: hacs/action@main
         with:
           category: "integration"

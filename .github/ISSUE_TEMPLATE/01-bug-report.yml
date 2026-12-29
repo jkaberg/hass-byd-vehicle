@@ -44,7 +44,7 @@ body:
     id: integration-version
     attributes:
       label: Integration version
-      placeholder: Version from HACS or manifest
+      placeholder: Version from the Marketplace or manifest
     validations:
       required: true
 
