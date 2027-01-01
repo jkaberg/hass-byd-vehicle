@@ -931,6 +931,27 @@
     },
     "ota_write_failed": {
       "message": "Ha fallat el canvi de l'actualització automàtica nocturna: {error}"
+    },
+    "ota_time_unknown": {
+      "message": "El cotxe no ha informat d'una hora d'autoactualització nocturna. Definiu primer l'hora."
+    },
+    "ota_settings_unknown": {
+      "message": "El cotxe no ha informat de la seva configuració d'actualització automàtica nocturna. Definiu-la un cop a l'app BYD i torneu-ho a provar."
+    },
+    "ota_switch_unknown": {
+      "message": "El cotxe no ha informat si l'actualització automàtica nocturna està activada. Activeu-la o desactiveu-la primer."
+    },
+    "schedule_read_failed": {
+      "message": "Ha fallat la lectura de la planificació de recàrrega actual, de manera que no s'ha canviat res: {error}"
+    },
+    "schedule_unknown": {
+      "message": "El cotxe no ha informat d'un horari de recàrrega complet, així que no s'ha canviat res. Definiu un horari de finalització abans de desactivar la recàrrega completa, o definiu tota la planificació amb l'acció Desa la planificació de recàrrega."
+    },
+    "climate_read_failed": {
+      "message": "Ha fallat la lectura de la configuració actual de la climatització, de manera que no s'ha canviat res: {error}"
+    },
+    "climate_setpoint_unknown": {
+      "message": "El cotxe no ha informat de la temperatura objectiu, així que no s'ha canviat res. Definiu primer una temperatura."
     }
   }
 }
